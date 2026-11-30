@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forgia del GM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css"><script src="/stack.js"></script>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><h1>Forgia del GM</h1><button class="ver" data-act="ver" id="ver" aria-label="Versione e novità"></button><small>Daggerheart · avversari, ambienti, NPC</small><span id="sync">Apertura archivio…</span></div>
+  <nav id="nav">
+    <a href="#archivio">Archivio</a><a href="#avversario">Avversario</a><a href="#ambiente">Ambiente</a><a href="#npc">NPC</a><a href="#incontro">Incontro</a><a href="#tracker">Tracker</a><a href="#riferimento">Riferimento</a>
+  </nav>
+</div>
+
+<main class="band">
+  <section class="view" id="v-archivio">
+    <div class="bar"><h2>Archivio</h2><button data-act="exportAll">Copia tutto in markdown</button><button data-act="jsonOut">Esporta JSON</button><label class="btn" style="display:inline-flex;align-items:center">Importa JSON<input type="file" id="jsonIn" accept=".json,application/json" hidden></label></div>
+    <input id="q" type="search" placeholder="Cerca per nome, parola chiave, luogo…" autocomplete="off">
+    <div class="filters" id="filters"></div>
+    <div class="adv-f" id="filters2"></div>
+    <div id="list"></div>
+  </section>
+
+  <section class="view" id="v-editor">
+    <div class="bar"><h2 id="edTitle">Avversario</h2><span class="st" id="dirty"></span>
+      <button data-act="new">Nuova</button><button data-act="copy">Copia markdown</button><button class="pri" data-act="save">Salva</button></div>
+    <div class="ed">
+      <form id="form" autocomplete="off" onsubmit="return false"></form>
+      <aside class="side"><div id="preview"></div><div id="balance"></div></aside>
+    </div>
+  </section>
+
+  <section class="view" id="v-incontro">
+    <div class="bar"><h2>Incontro</h2><button data-act="encReset">Svuota</button><button class="pri" data-act="encGo">Vai al Tracker →</button></div>
+    <div class="ed">
+      <div id="encForm"></div>
+      <aside class="side"><div class="bal" id="encSum"></div></aside>
+    </div>
+  </section>
+  <section class="view" id="v-tracker">
+    <div class="bar"><h2>Tracker</h2><button data-act="tImport">Importa dall'Incontro</button><button data-act="tClear">Svuota</button></div>
+    <div class="fearbox" id="fearbox"></div>
+    <div class="ed">
+      <div><div class="g" style="margin-bottom:14px"><label class="f"><span>Ambiente</span><select id="tEnv"></select></label><label class="f"><span>Aggiungi avversario</span><select id="tAdd"></select></label></div><div id="cmbs"></div></div>
+      <aside class="side" style="top:110px" id="tSide"></aside>
+    </div>
+  </section>
+  <section class="view" id="v-riferimento">
+    <div class="bar"><h2>Riferimento</h2><span class="st">Regole dall'SRD di Daggerheart, in breve</span></div>
+    <div class="scroll chips" id="refnav">
+      <a href="#r-dist">Distanze</a><a href="#r-diff">Difficoltà</a><a href="#r-tiri">Tiri</a><a href="#r-paura">Paura e mosse</a><a href="#r-danno">Danni</a><a href="#r-cond">Condizioni</a><a href="#r-riposo">Riposo</a><a href="#r-morte">Morte</a><a href="#r-count">Conti alla rovescia</a><a href="#r-eco">Economia</a><a href="#r-note">Note mie</a>
+    </div>
+    <div class="refgrid">
+      <article class="ref-c" id="r-dist"><h3>Distanze</h3>
+        <table class="stack"><thead><tr><th>Gittata</th><th>Cosa vedi</th><th>Circa</th></tr></thead><tbody>
+        <tr><td><b>Melee</b></td><td>Abbastanza vicino da toccare</td><td class="n">pochi passi</td></tr>
+        <tr><td><b>Very Close</b></td><td>Vedi i dettagli fini</td><td class="n">1,5–3 m</td></tr>
+        <tr><td><b>Close</b></td><td>Vedi i dettagli evidenti</td><td class="n">3–9 m</td></tr>
+        <tr><td><b>Far</b></td><td>Vedi pochi dettagli</td><td class="n">9–30 m</td></tr>
+        <tr><td><b>Very Far</b></td><td>Nessun dettaglio</td><td class="n">30–90 m</td></tr>
+        <tr><td><b>Fuori portata</b></td><td>Oltre Very Far: di solito non bersagliabile</td><td class="n">—</td></tr></tbody></table>
+        <ul><li>Con un'azione sotto pressione ci si può spostare entro Close come parte dell'azione.</li><li>Da Very Close o Close si entra in Melee come parte dell'azione; da Far o Very Far serve un tiro di Agilità per farlo in sicurezza.</li></ul>
+        <p class="ref">Metri convertiti dai piedi dell'SRD (5–10, 10–30, 30–100, 100–300 ft).</p></article>
+
+      <article class="ref-c" id="r-diff"><h3>Difficoltà</h3>
+        <table><thead><tr><th>Valore</th><th>Indicazione</th></tr></thead><tbody>
+        <tr><td class="n"><b>5</b></td><td>Molto facile</td></tr><tr><td class="n"><b>10</b></td><td>Facile</td></tr><tr><td class="n"><b>15</b></td><td>Media</td></tr>
+        <tr><td class="n"><b>20</b></td><td>Difficile</td></tr><tr><td class="n"><b>25</b></td><td>Molto difficile</td></tr><tr><td class="n"><b>30</b></td><td>Quasi impossibile</td></tr></tbody></table>
+        <p>Esempio di Agilità: a 5 camminare piano su una trave stretta; a 30 correre su una trave larga un pollice, unta d'olio, sotto un temporale.</p>
+        <table style="margin-top:10px"><thead><tr><th>Tier</th><th>Livelli PG</th><th>Diff. avversari e ambienti</th></tr></thead><tbody>
+        <tr><td>1</td><td>1</td><td class="n">11</td></tr><tr><td>2</td><td>2–4</td><td class="n">14</td></tr><tr><td>3</td><td>5–7</td><td class="n">17</td></tr><tr><td>4</td><td>8–10</td><td class="n">20</td></tr></tbody></table>
+        <p class="ref">Contro un avversario la Difficoltà del tiro d'attacco è la sua Difficoltà.</p></article>
+
+      <article class="ref-c" id="r-tiri"><h3>Tiri</h3>
+        <table class="stack"><thead><tr><th>Esito</th><th>Cosa fai da GM</th></tr></thead><tbody>
+        <tr><td><b>Critico</b> (dadi uguali)</td><td>Il giocatore descrive il successo, tu aggiungi un'opportunità o un vantaggio</td></tr>
+        <tr><td><b>Successo con Speranza</b></td><td>«Sì, e…»: mostra come il mondo reagisce</td></tr>
+        <tr><td><b>Successo con Paura</b></td><td>«Sì, ma…»: guadagni una Paura e introduci una conseguenza minore</td></tr>
+        <tr><td><b>Fallimento con Speranza</b></td><td>«No, ma…»: descrivi il fallimento e fai una mossa con conseguenza minore</td></tr>
+        <tr><td><b>Fallimento con Paura</b></td><td>«No, e…»: le cose vanno male, mossa con conseguenza maggiore</td></tr></tbody></table>
+        <ul><li><b>Vantaggio:</b> +1d6 al tiro. <b>Svantaggio:</b> −1d6. Si annullano uno a uno.</li>
+        <li><b>Reazione:</b> come un tiro d'azione ma non genera Speranza o Paura; niente Aiutare un alleato.</li>
+        <li><b>Azione di gruppo:</b> un capo tira, gli altri fanno reazioni: +1 al capo per ogni successo, −1 per ogni fallimento.</li>
+        <li><b>Tag Team:</b> una volta a sessione per giocatore, 3 Speranza; entrambi tirano e scelgono quale risultato vale per tutti e due.</li>
+        <li><b>Il tuo d20:</b> con un 20 naturale l'attacco riesce e fa danno critico (tiro + massimo dei dadi). Un 20 su una reazione riesce ma senza altri benefici.</li></ul></article>
+
+      <article class="ref-c" id="r-paura"><h3>Paura e mosse del GM</h3>
+        <p><b>Guadagni Paura</b> quando un PG tira con Paura, quando i PG riposano (breve: 1d4; lungo: 1d4 + numero di PG; pausa prolungata: 1d6 per PG) o quando un effetto lo dice. Massimo 12, resta tra le sessioni.</p>
+        <p><b>Spendi Paura per:</b> interrompere i giocatori e fare una mossa; fare una mossa aggiuntiva; usare una caratteristica con Paura di un avversario o di un ambiente; aggiungere un'Esperienza di un avversario al tiro.</p>
+        <p><b>Mosse morbide</b> danno informazioni e lasciano reagire i PG (dopo tiri con Speranza). <b>Mosse dure</b> non lasciano scampo (dopo tiri con Paura).</p>
+        <ul class="cols"><li>Mostra come reagisce il mondo</li><li>Fai una domanda e costruisci sulla risposta</li><li>Fai agire un NPC secondo il suo motivo</li><li>Sventola davanti a un PG i suoi obiettivi</li><li>Segnala una minaccia fuori scena</li><li>Rivela una verità sgradita o un pericolo</li><li>Costringi il gruppo a dividersi</li><li>Fai segnare Stress a un PG</li><li>Fai una mossa che i PG non vedono</li><li>Mostra i danni collaterali</li><li>Rimuovi una condizione a un avversario</li><li>Cambia l'ambiente</li><li>Metti sotto i riflettori un avversario</li><li>Cattura qualcuno o qualcosa di importante</li><li>Usa il passato di un PG contro di lui</li><li>Togli per sempre un'opportunità</li></ul></article>
+
+      <article class="ref-c" id="r-danno"><h3>Danni</h3>
+        <table><thead><tr><th>Danno finale</th><th>PF segnati</th></tr></thead><tbody>
+        <tr><td>Sotto la soglia Maggiore</td><td class="n">1</td></tr><tr><td>Maggiore o più</td><td class="n">2</td></tr><tr><td>Grave o più</td><td class="n">3</td></tr><tr><td>2× Grave (opzionale)</td><td class="n">4</td></tr></tbody></table>
+        <p class="ref">Gli avversari funzionano come i PG. Il Tracker applica queste regole da solo.</p></article>
+
+      <article class="ref-c" id="r-cond"><h3>Condizioni</h3>
+        <ul><li><b>Hidden (nascosto):</b> i tiri contro di lui hanno svantaggio.</li><li><b>Restrained (trattenuto):</b> non si muove, ma può agire da dove si trova.</li><li><b>Vulnerable (vulnerabile):</b> i tiri contro di lui hanno vantaggio.</li></ul></article>
+
+      <article class="ref-c" id="r-riposo"><h3>Riposo</h3>
+        <p>Ogni PG sceglie <b>due</b> mosse (anche la stessa due volte).</p>
+        <table class="stack"><thead><tr><th>Breve (circa 1 ora)</th><th>Lungo</th></tr></thead><tbody>
+        <tr><td>Curare ferite: 1d4+Tier PF</td><td>Curare tutte le ferite</td></tr><tr><td>Liberarsi dallo Stress: 1d4+Tier</td><td>Liberarsi da tutto lo Stress</td></tr>
+        <tr><td>Riparare l'armatura: 1d4+Tier slot</td><td>Riparare tutta l'armatura</td></tr><tr><td>Prepararsi: +1 Speranza (+2 a testa se in gruppo)</td><td>Prepararsi, oppure lavorare a un progetto (con un conto alla rovescia)</td></tr></tbody></table>
+        <p class="ref">Dopo tre riposi brevi di fila, il successivo deve essere lungo.</p></article>
+
+      <article class="ref-c" id="r-morte"><h3>Morte</h3>
+        <ul><li><b>Gloria finale:</b> un'ultima azione che riesce con un critico (con l'ok del GM), poi il PG muore.</li><li><b>Evitare la morte:</b> sviene e la situazione peggiora; se il dado Speranza è pari o inferiore al livello, prende una cicatrice.</li><li><b>Rischiare tutto:</b> tira i dadi Dualità. Speranza più alta: resta in piedi e libera PF o Stress. Paura più alta: muore. Dadi uguali: libera tutti PF e Stress.</li></ul></article>
+
+      <article class="ref-c" id="r-count"><h3>Conti alla rovescia</h3>
+        <ul><li><b>Standard:</b> scendono di 1 a ogni tiro d'azione.</li><li><b>Dinamici:</b> scendono fino a 3 in base all'esito.</li>
+        <li><b>Di conseguenza</b> (verso un danno): −3 su fallimento con Paura, −2 su fallimento con Speranza.</li><li><b>Di progresso</b> (verso un obiettivo): −1 su successo con Paura, −2 con Speranza, −3 su critico.</li>
+        <li><b>Ciclici:</b> ripartono dal valore iniziale dopo l'effetto.</li><li><b>A lungo termine:</b> avanzano con i riposi invece che con i tiri.</li></ul></article>
+
+      <article class="ref-c" id="r-eco"><h3>Economia</h3>
+        <table><thead><tr><th>Unità</th><th>Equivale a</th></tr></thead><tbody>
+        <tr><td>Moneta (opzionale)</td><td>10 = 1 manciata</td></tr><tr><td>Manciata</td><td>10 = 1 sacchetto</td></tr><tr><td>Sacchetto</td><td>10 = 1 forziere</td></tr><tr><td>Forziere</td><td>Se ne porta al massimo uno</td></tr></tbody></table>
+        <p>Quando una categoria è piena e se ne guadagna ancora, si segna uno slot in quella successiva e si azzera quella attuale.</p>
+        <p><b>Prezzi di armi e armature:</b> se l'oro conta poco, 2 manciate per Tier (2, 4, 6, 8); se conta molto, 2 sacchetti per Tier.</p>
+        <p class="ref">L'SRD non fissa un listino completo: decidilo tu per la campagna qui sotto.</p>
+        <h4>Listino della campagna</h4><div id="listino"></div></article>
+
+      <article class="ref-c" id="r-note"><h3>Note mie</h3><p class="ref">Regole della casa, nomi da ricordare, promemoria. Sincronizzate su PC e tablet.</p>
+        <textarea id="refNote" style="min-height:200px" placeholder="Es. Al tavolo usiamo il danno massiccio. La capitale è a 3 giorni di cammino."></textarea><p class="st" id="refSt"></p></article>
+    </div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet"><div id="sheetIn"></div></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
