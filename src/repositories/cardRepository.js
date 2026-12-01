@@ -5,20 +5,19 @@
  * Callers must pass an already validated `kind` and `id` (see validation.js).
  */
 const { CARD_FILES } = require('../config');
-const { withLock, readJson, writeJson } = require('../storage/jsonFile');
+const { listItems, upsertItem, removeItem, ensureCollectionFile } = require('../storage/jsonCollection');
 
 /**
  * Returns every card of every kind as a single flat array.
  * @returns {Promise<object[]>}
  */
 async function listAll() {
-  const lists = await Promise.all(Object.values(CARD_FILES).map((file) => readJson(file, [])));
+  const lists = await Promise.all(Object.values(CARD_FILES).map(listItems));
   return lists.flat();
 }
 
 /**
  * Creates a card, or replaces it if a card with the same id already exists in that kind's file.
- * New cards are appended at the end; updated cards keep their position.
  *
  * @param {string} kind Card kind (key of CARD_FILES).
  * @param {string} id Card id.
@@ -26,40 +25,23 @@ async function listAll() {
  * @returns {Promise<object>} The card as stored.
  */
 async function save(kind, id, data) {
-  const file = CARD_FILES[kind];
   const card = { ...data, kind, id };
-
-  await withLock(file, async () => {
-    const cards = await readJson(file, []);
-    const index = cards.findIndex((c) => c.id === id);
-    if (index >= 0) cards[index] = card;
-    else cards.push(card);
-    await writeJson(file, cards);
-  });
-
+  await upsertItem(CARD_FILES[kind], card);
   return card;
 }
 
 /**
  * Deletes a card. Deleting a card that does not exist is not an error.
- *
  * @param {string} kind Card kind (key of CARD_FILES).
  * @param {string} id Card id.
  */
 async function remove(kind, id) {
-  const file = CARD_FILES[kind];
-
-  await withLock(file, async () => {
-    const cards = await readJson(file, []);
-    await writeJson(file, cards.filter((c) => c.id !== id));
-  });
+  await removeItem(CARD_FILES[kind], id);
 }
 
-/** Creates the empty JSON files that are still missing, so they are visible in data/ from the first start. */
+/** Creates the empty JSON files that are still missing. */
 async function ensureFiles() {
-  for (const file of Object.values(CARD_FILES)) {
-    if ((await readJson(file, null)) === null) await writeJson(file, []);
-  }
+  for (const file of Object.values(CARD_FILES)) await ensureCollectionFile(file);
 }
 
 module.exports = { listAll, save, remove, ensureFiles };

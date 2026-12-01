@@ -3,32 +3,66 @@
  * Validation of everything that comes from the client.
  * Each function either returns clean data or throws a 400 error (see errors.js).
  */
-const { CARD_FILES, ID_PATTERN, FEAR_MIN, FEAR_MAX } = require('./config');
+const { CARD_FILES, GROUP_FILES, ID_PATTERN, FEAR_MIN, FEAR_MAX } = require('./config');
 const { badRequest } = require('./errors');
 
 /** True for plain objects (not null, not arrays). */
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/**
- * Validates the `kind` and `id` taken from the URL.
- * @param {{kind: string, id: string}} params Express route params.
- * @returns {{kind: string, id: string}}
- */
-function parseCardRef({ kind, id }) {
-  if (!Object.hasOwn(CARD_FILES, kind)) throw badRequest('Tipo di scheda non valido');
+/** Throws unless `id` has an allowed shape. */
+function assertId(id) {
   if (!ID_PATTERN.test(id)) throw badRequest('Identificativo non valido');
-  return { kind, id };
 }
 
 /**
- * Validates the body of a card: it must be an object with a text `nome`.
- * Other fields are kept as they are, because each kind of card has its own.
+ * Checks that a body is an object with a text `nome` and returns it.
+ * Other fields are kept as they are, because each kind of card or group has its own.
  * @param {*} body Parsed JSON body.
- * @returns {object}
+ * @param {string} message Error message for the client.
  */
-function parseCardBody(body) {
-  if (!isObject(body) || typeof body.nome !== 'string') throw badRequest('Scheda non valida');
+function assertNamedObject(body, message) {
+  if (!isObject(body) || typeof body.nome !== 'string') throw badRequest(message);
   return body;
+}
+
+/**
+ * Validates the `kind` and `id` of a card taken from the URL.
+ * @param {{kind: string, id: string}} params Express route params.
+ */
+function parseCardRef({ kind, id }) {
+  if (!Object.hasOwn(CARD_FILES, kind)) throw badRequest('Tipo di scheda non valido');
+  assertId(id);
+  return { kind, id };
+}
+
+/** Validates the body of a card: an object with a text `nome`. */
+function parseCardBody(body) {
+  return assertNamedObject(body, 'Scheda non valida');
+}
+
+/**
+ * Validates the `collection` of a group taken from the URL ('equip' or 'domini').
+ * @param {string} collection Express route param.
+ * @returns {string}
+ */
+function parseGroupCollection(collection) {
+  if (!Object.hasOwn(GROUP_FILES, collection)) throw badRequest('Collezione non valida');
+  return collection;
+}
+
+/**
+ * Validates the `collection` and `id` of a group taken from the URL.
+ * @param {{collection: string, id: string}} params Express route params.
+ */
+function parseGroupRef({ collection, id }) {
+  parseGroupCollection(collection);
+  assertId(id);
+  return { collection, id };
+}
+
+/** Validates the body of a group: an object with a text `nome`. */
+function parseGroupBody(body) {
+  return assertNamedObject(body, 'Gruppo non valido');
 }
 
 /**
@@ -60,4 +94,11 @@ function parseStatePatch(body) {
   return patch;
 }
 
-module.exports = { parseCardRef, parseCardBody, parseStatePatch };
+module.exports = {
+  parseCardRef,
+  parseCardBody,
+  parseGroupCollection,
+  parseGroupRef,
+  parseGroupBody,
+  parseStatePatch,
+};

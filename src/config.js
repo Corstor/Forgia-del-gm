@@ -34,6 +34,16 @@ module.exports = {
     enc: 'incontri.json',
   },
 
+  /**
+   * Group collection -> JSON file (inside DATA_DIR).
+   * A group is { id, nome, desc, items | cards }: the Equipaggiamento tab saves
+   * `equip` groups (items) and the Carte di dominio tab saves `domini` groups (cards).
+   */
+  GROUP_FILES: {
+    equip: 'equipaggiamento.json',
+    domini: 'carte-di-dominio.json',
+  },
+
   /** JSON file with the shared state (Reference tab and the GM's Fear counter). */
   STATE_FILE: 'stato.json',
 

@@ -6,6 +6,7 @@
 const express = require('express');
 const { PUBLIC_DIR, JSON_BODY_LIMIT } = require('./config');
 const cardsRouter = require('./routes/cards');
+const groupsRouter = require('./routes/groups');
 const stateRouter = require('./routes/state');
 const { errorHandler } = require('./middleware/errorHandler');
 
@@ -17,6 +18,7 @@ function createApp() {
   app.use(express.static(PUBLIC_DIR));
 
   app.use('/api/schede', cardsRouter);
+  app.use('/api/gruppi', groupsRouter);
   app.use('/api/stato', stateRouter);
 
   // Must stay last, so that it receives the errors of everything above.
