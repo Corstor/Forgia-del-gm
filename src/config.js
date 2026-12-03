@@ -35,13 +35,15 @@ module.exports = {
   },
 
   /**
-   * Group collection -> JSON file (inside DATA_DIR).
-   * A group is { id, nome, desc, items | cards }: the Equipaggiamento tab saves
-   * `equip` groups (items) and the Carte di dominio tab saves `domini` groups (cards).
+   * Collection name -> JSON file (inside DATA_DIR). Each file is an array of objects with an `id` and a `nome`:
+   *   equip       groups of the Equipaggiamento tab:  { id, nome, desc, items }
+   *   domini      groups of the Carte di dominio tab: { id, nome, desc, cards }
+   *   personaggi  player character sheets
    */
-  GROUP_FILES: {
+  COLLECTION_FILES: {
     equip: 'equipaggiamento.json',
     domini: 'carte-di-dominio.json',
+    personaggi: 'personaggi.json',
   },
 
   /** JSON file with the shared state (Reference tab and the GM's Fear counter). */

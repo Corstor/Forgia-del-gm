@@ -19,10 +19,13 @@
 
 <main class="band">
   <section class="view" id="v-archivio">
-    <div class="bar"><h2>Archivio</h2><button class="pri" data-act="newMenu">+ Nuovo</button><button data-act="exportAll">Copia tutto in markdown</button><button data-act="jsonOut">Esporta JSON</button><label class="btn" style="display:inline-flex;align-items:center">Importa JSON<input type="file" id="jsonIn" accept=".json,application/json" hidden></label></div>
+    <div class="bar"><h2>Archivio</h2><button class="pri" data-act="newMenu">+ Nuovo</button><button data-act="selMode">Seleziona</button><button data-act="exportAll">Copia tutto in markdown</button><button data-act="jsonOut">Esporta JSON</button><label class="btn" style="display:inline-flex;align-items:center">Importa JSON<input type="file" id="jsonIn" accept=".json,application/json" hidden></label></div>
     <input id="q" type="search" placeholder="Cerca per nome, parola chiave, luogo…" autocomplete="off">
+    <div class="fbar" id="fbar"></div>
     <div class="filters" id="filters"></div>
     <div class="adv-f" id="filters2"></div>
+    <div class="fbar" id="tagbar"></div>
+    <div id="bulk"></div>
     <div id="list"></div>
   </section>
 
@@ -59,6 +62,11 @@
     <div class="bar"><h2>Carte di dominio</h2><button class="pri" data-dmact="gnew">+ Nuovo gruppo</button></div>
     <input id="dmQ" type="search" placeholder="Cerca per nome, dominio, effetto…" autocomplete="off" style="margin-bottom:16px">
     <div id="dmList"></div>
+  </section>
+  <section class="view" id="v-personaggi">
+    <div class="bar"><h2>Personaggi</h2><button class="pri" data-pgg="gnew">+ Nuovo gruppo</button><button data-act="pgNew">+ Nuovo personaggio</button></div>
+    <input id="pgQ" type="search" placeholder="Cerca per nome, giocatore, classe, gruppo…" autocomplete="off" style="margin-bottom:16px">
+    <div id="pgList"></div>
   </section>
   <section class="view" id="v-riferimento">
     <div class="bar"><h2>Riferimento</h2><span class="st">Regole dall'SRD di Daggerheart, in breve</span></div>

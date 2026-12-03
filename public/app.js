@@ -19,11 +19,11 @@ const CDT=['Standard','Conseguenza','Progresso','Ciclico','Lungo termine'];
 const CDH={Standard:'−1 a ogni tiro d\'azione',Conseguenza:'−2 fallimento con Speranza, −3 fallimento con Paura',Progresso:'−1 successo con Paura, −2 con Speranza, −3 critico',Ciclico:'riparte dal valore iniziale dopo l\'effetto','Lungo termine':'avanza con i riposi'};
 
 const blank={
- adv:()=>({kind:'adv',nome:'',tier:1,tipo:'Standard',desc:'',motivi:'',diff:11,mag:7,gra:12,pf:'',stress:'',atk:1,attNome:'',gitt:'Melee',danno:'1d8+3',dt:'fis',x:'',hx:'',esp:'',feat:[{n:'',t:'Azione',p:false,d:''}],note:''}),
+ adv:()=>({kind:'adv',nome:'',tier:1,tipo:'Standard',desc:'',motivi:'',diff:11,mag:7,gra:12,pf:'',stress:'',atk:1,attNome:'',gitt:'Melee',danno:'1d8+3',dt:'fis',x:'',hx:'',esp:'',feat:[{n:'',t:'Azione',ct:'Nessuno',pc:'0',sc:'0',p:false,d:''}],note:''}),
  env:()=>({kind:'env',nome:'',tier:1,tipo:'Exploration',desc:'',impulsi:'',diff:11,avv:'',feat:[{n:'',t:'Passiva',p:false,d:'',q:''}],avvRefs:[],cd:[],legami:'',segreti:''}),
  npc:()=>({kind:'npc',nome:'',parole:'',parla:'',ricordo:'',ruolo:'',luogo:'',fazione:'',ob:[{a:'',b:''}],aspetto:'',strani:'',probChi:'',probCome:'',leg:[{a:'',b:''}],segreto:'',emerge:'',chiSa:'',combatte:'',esp:'',reg:[{a:'',b:'',c:''}]})
 };
-const ROW={feat:k=>k==='env'?{n:'',t:'Passiva',p:false,d:'',q:''}:{n:'',t:'Azione',p:false,d:''},ob:()=>({a:'',b:''}),cd:()=>({n:'',v:'4',tipo:'Standard',desc:'',eff:''}),leg:()=>({a:'',b:''}),reg:()=>({a:'',b:'',c:''})};
+const ROW={feat:k=>k==='env'?{n:'',t:'Passiva',p:false,d:'',q:''}:{n:'',t:'Azione',ct:'Nessuno',pc:'0',sc:'0',p:false,d:''},ob:()=>({a:'',b:''}),cd:()=>({n:'',v:'4',tipo:'Standard',desc:'',eff:''}),leg:()=>({a:'',b:''}),reg:()=>({a:'',b:'',c:''})};
 
 let items=[],kind='adv',drafts=LS.get('forgia-drafts',{}),cur=null,filt='all';
 const stable=o=>JSON.stringify(o,(k,v)=>k==='upd'?undefined:v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
@@ -43,6 +43,7 @@ function F(label,k,o={}){const v=cur[k]??'';let inp;
  return `<label class="f${o.w?' w':''}${o.s2?' s2':''}"><span>${label}</span>${inp}</label>`}
 function L(key,cols,add){if(!cur[key])cur[key]=[];const rows=cur[key];
  return rows.map((r,i)=>`<div class="lrow"><div class="lcols">${cols.map(([c,lab,t,opt])=>{const v=r[c]??'',a=`data-l="${key}" data-i="${i}" data-c="${c}"`;
+  if(t==='num')return `<label class="f"><span>${lab}</span><input type="number" inputmode="numeric" min="0" ${a} value="${esc(v)}" placeholder="${esc(opt||'')}"></label>`;
   if(t==='chk')return `<label class="chk"><input type="checkbox" ${a}${v?' checked':''}>${lab}</label>`;
   if(t==='sel')return `<label class="f"><span>${lab}</span><select ${a}>${opt.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('')}</select></label>`;
   if(t==='area')return `<label class="f w"><span>${lab}</span><textarea ${a} placeholder="${esc(opt||'')}">${esc(v)}</textarea></label>`;
@@ -50,13 +51,14 @@ function L(key,cols,add){if(!cur[key])cur[key]=[];const rows=cur[key];
   <button type="button" class="x" data-del="${key}" data-i="${i}" aria-label="Rimuovi riga">✕</button></div>`).join('')+`<button type="button" data-add="${key}">+ ${add}</button>`}
 const tierSel=()=>[1,2,3,4].map(t=>[t,'Tier '+t]);
 
-function formHTML(){
+function formHTML(){return orgHTML(cur,'ed')+formHTML0()}
+function formHTML0(){(cur.feat||[]).forEach(f=>{if(f.pc===undefined&&f.p)f.pc=1;if(kind==='adv'&&(f.ct===undefined||f.ct==='Dal testo')){const k=fcost(f);if(k.pc){f.ct='Paura';f.cv=String(k.pc);f.pc=String(k.pc);f.sc=''}else if(k.sc){f.ct='Stress';f.cv=String(k.sc);f.sc=String(k.sc);f.pc=''}else{f.ct='Nessuno';f.cv='';f.pc='0';f.sc='0'}}});
  if(kind==='adv'){const x=cur.tipo==='Minion'?F('Minion (X): danno per abbatterne un altro','x',{num:1}):cur.tipo==='Horde'?F('Membri per PF','x',{num:1})+F('Danno ridotto (metà PF)','hx',{ph:'1d4+1'}):'';
   return `<fieldset><legend>Identità</legend><div class="g">${F('Nome','nome',{w:1,ph:'Es. Predone delle Paludi'})}${F('Tier','tier',{sel:tierSel(),num:1})}${F('Tipo','tipo',{sel:Object.keys(ADV_T).map(t=>[t,TL(t)]),s2:1})}${x}
   ${F('Descrizione','desc',{area:1,w:1,ph:'Aspetto, atteggiamento, una frase evocativa'})}${F('Motivazioni e tattiche','motivi',{w:1,ph:'Tendere agguati, rubare, fuggire nella nebbia'})}</div></fieldset>
   <fieldset><legend>Statistiche</legend><div class="g">${F('Difficoltà','diff',{num:1})}${F('Soglia Maggiore','mag',{num:1})}${F('Soglia Grave','gra',{num:1})}${F('PF','pf',{num:1})}${F('Stress','stress',{num:1})}${F('ATK','atk',{num:1})}</div></fieldset>
   <fieldset><legend>Attacco standard</legend><div class="g">${F('Nome attacco','attNome',{ph:'Lama arrugginita'})}${F('Gittata','gitt',{sel:RANGES.map(r=>[r,r])})}${F('Danno','danno',{ph:'1d8+3'})}${F('Tipo','dt',{sel:[['fis','Fisico'],['mag','Magico']]})}${F('Esperienze','esp',{w:1,ph:'Imboscate +2, Conoscere la palude +1'})}</div></fieldset>
-  <fieldset><legend>Caratteristiche</legend>${L('feat',[['n','Nome','text','Colpo basso'],['t','Tipo','sel',FT],['p','Costa Paura','chk'],['d','Effetto','area','Quando…, il bersaglio…']],'Caratteristica')}</fieldset>
+  <fieldset><legend>Caratteristiche</legend>${L('feat',[['n','Nome','text','Colpo basso'],['t','Tipo','sel',FT],['ct','Costo','sel',['Nessuno','Paura','Stress']],['cv','Quantità','num','1'],['d','Effetto','area','Quando…, il bersaglio…']],'Caratteristica')}</fieldset>
   <fieldset><legend>Note GM</legend>${F('Note','note',{area:1,w:1,ph:'Fazione, dove compare, bottino'})}</fieldset>`}
  if(kind==='env')return `<fieldset><legend>Identità</legend><div class="g">${F('Nome','nome',{w:1,ph:'Es. Il Guado delle Ossa'})}${F('Tier','tier',{sel:tierSel(),num:1})}${F('Tipo','tipo',{sel:Object.keys(ENV_T).map(a=>[a,TL(a)]),s2:1})}${F('Difficoltà','diff',{num:1})}
   ${F('Descrizione','desc',{area:1,w:1,ph:'Cosa si vede, si sente, si percepisce'})}${F('Impulsi','impulsi',{w:1,ph:'Inghiottire gli incauti, nascondere i segreti'})}</div></fieldset>
@@ -64,7 +66,7 @@ function formHTML(){
   <div class="chiprow">${(cur.avvRefs||[]).map((id,i)=>{const x=items.find(y=>y.id===id);return `<span class="achip">${esc(x?x.nome:'Scheda eliminata')}<button type="button" class="x" data-avvx="${i}" aria-label="Scollega">✕</button></span>`}).join('')||'<span class="st">Nessun avversario collegato</span>'}</div>
   <div class="g" style="margin-top:10px"><label class="f w"><span>Aggiungi dall'archivio</span><select data-avvadd="1"><option value="">Scegli un avversario…</option>${items.filter(i=>i.kind==='adv'&&!(cur.avvRefs||[]).includes(i.id)).sort((a,b)=>(a.nome||'').localeCompare(b.nome||'')).map(a=>`<option value="${esc(a.id)}">${esc(a.nome)} · T${esc(a.tier)} ${esc(TL(a.tipo))}</option>`).join('')}</select></label>
   ${F('Altri avversari (testo libero)','avv',{w:1,ph:'Es. sciame di sanguisughe, non ancora in archivio'})}</div></fieldset>
-  <fieldset><legend>Caratteristiche</legend>${L('feat',[['n','Nome','text','Acque traditrici'],['t','Tipo','sel',FT],['p','Costa Paura','chk'],['d','Effetto','area','Quando un PG…, deve superare una prova di…'],['q','Domanda per il tavolo','area','Chi ha costruito questo luogo?']],'Caratteristica')}</fieldset>
+  <fieldset><legend>Caratteristiche</legend>${L('feat',[['n','Nome','text','Acque traditrici'],['t','Tipo','sel',FT],['pc','Costo Paura','num','dal testo'],['d','Effetto','area','Quando un PG…, deve superare una prova di…'],['q','Domanda per il tavolo','area','Chi ha costruito questo luogo?']],'Caratteristica')}</fieldset>
   <fieldset><legend>Conti alla rovescia</legend><p class="hint">Facoltativi: nel Tracker li fai scendere con un tocco.</p>${L('cd',[['n','Nome','text','La piena arriva'],['v','Parte da','text','4'],['tipo','Tipo','sel',CDT],['desc','Descrizione','area','Cosa sta succedendo e cosa lo fa avanzare: l\'acqua sale dietro le chiuse incrinate'],['eff','Quando arriva a 0','area','L\'acqua travolge il guado']],'Conto alla rovescia')}</fieldset>
   <fieldset><legend>Campagna</legend><div class="g">${F('Legami con la campagna','legami',{area:1,w:1})}${F('Segreti e indizi','segreti',{area:1,w:1})}</div></fieldset>`;
  return `<fieldset><legend>Quick Reference</legend><p class="hint">Per ripescarlo al volo: queste parole entrano nella ricerca dell'archivio.</p><div class="g">${F('Nome','nome',{w:1})}${F('3 parole','parole',{ph:'Avido, zoppo, cortese'})}${F('Modo di parlare','parla',{ph:'Chiama tutti «mio caro»'})}${F('Si ricorda per','ricordo',{ph:'Il dente d\'oro'})}${F('Ruolo','ruolo')}${F('Dove si trova','luogo')}${F('Fazione','fazione')}</div></fieldset>
@@ -78,7 +80,15 @@ function formHTML(){
  <fieldset><legend>Registro</legend>${L('reg',[['a','Sessione','text','5'],['b','Cosa è cambiato','text'],['c','Cosa sanno i PG','text']],'Voce di registro')}</fieldset>`}
 
 /* ---------- carta ---------- */
-const fl=(f,env)=>`<div class="feat"><p><b>${esc(f.n||'Senza nome')}</b> – ${esc(f.t)}${f.p?'<span class="fear">Paura</span>':''}</p>${f.d?`<p>${nl(f.d)}</p>`:''}${env&&f.q?`<p class="q">${nl(f.q)}</p>`:''}</div>`;
+const NUMW={un:1,uno:1,una:1,a:1,an:1,one:1,due:2,two:2,tre:3,three:3,quattro:4,four:4,cinque:5,five:5};
+const nw=x=>{x=String(x).toLowerCase();return /^\d+$/.test(x)?+x:(NUMW[x]||0)};
+function fcost(f){if(f.ct==='Nessuno')return{pc:0,sc:0};const d=String(f.d||'');let pc=f.pc!==undefined&&f.pc!==''?+f.pc:NaN,sc=f.sc!==undefined&&f.sc!==''?+f.sc:NaN;
+ if(isNaN(pc)){const m=d.match(/\b(?:spend[ie]?|spendere|paga|spend)\s+(\d+|una|un|uno|due|tre|quattro|cinque|a|an|one|two|three|four|five)\s+(?:paur|fear)/i);pc=m?nw(m[1]):(f.p?1:0)}
+ if(isNaN(sc)){const m=d.match(/\b(?:segn[aio]|segnare|mark)\s+(\d+|una|un|uno|due|tre|quattro|cinque|a|an|one|two|three|four|five)\s+stress/i);sc=m?nw(m[1]):0}
+ pc=Math.max(0,pc|0);sc=Math.max(0,sc|0);if(pc&&sc)sc=0;return{pc,sc}}
+const costBadges=f=>{const{pc,sc}=fcost(f);return `${pc?`<span class="fear">${pc>1?pc+' ':''}Paura</span>`:''}${sc?`<span class="fear stb">${sc>1?sc+' ':''}Stress</span>`:''}`};
+const costTxt=f=>{const{pc,sc}=fcost(f);return [pc&&`Spendi ${pc===1?'una':pc} Paura`,sc&&`Segna ${sc===1?'uno':sc} Stress`].filter(Boolean).join(', ')};
+const fl=(f,env)=>`<div class="feat"><p><b>${esc(f.n||'Senza nome')}</b> – ${esc(f.t)}${costBadges(f)}</p>${f.d?`<p>${nl(f.d)}</p>`:''}${env&&f.q?`<p class="q">${nl(f.q)}</p>`:''}</div>`;
 function autoFeat(a){if(a.tipo==='Minion'&&a.x)return[{n:`Minion (${a.x})`,t:'Passiva',d:`Sconfitto da qualsiasi danno. Ogni ${a.x} danni che un PG infligge, sconfiggi un altro Minion a portata dell'attacco.`}];
  if(a.tipo==='Horde'&&a.hx)return[{n:`Horde (${a.hx})`,t:'Passiva',d:`Quando ha segnato metà o più dei PF, l'attacco standard infligge ${a.hx} danni.`}];return[]}
 function card(a){if(!a)return'';
@@ -117,7 +127,7 @@ function minionChecks(a){const E=MINEX[a.tier]||MINEX[1],B=BENCH[a.tier]||BENCH[
  add('i',`Difficoltà ${a.diff||'—'} · ${E.n} ha ${E.diff} (media del Tier ${B.diff})`);
  if(!a.x)add('w','Indica la X di Minion (X): ogni X danni di un PG abbatte un altro Minion');
  add('i','Niente soglie: un Minion cade al primo danno');
- if(!(a.feat||[]).some(f=>f.p))add('w','Nessuna caratteristica che costa Paura: ad esempio un attacco di gruppo, come quello del Giant Rat');
+ if(!(a.feat||[]).some(f=>fcost(f).pc>0))add('w','Nessuna caratteristica che costa Paura: ad esempio un attacco di gruppo, come quello del Giant Rat');
  return out}
 function checks(a){if(a.kind==='adv'&&a.tipo==='Minion')return minionChecks(a);const B=BENCH[a.tier]||BENCH[1],out=[];const add=(s,t)=>out.push([s,t]);
  const dd=+a.diff-B.diff;add(Math.abs(dd)<=1?'':Math.abs(dd)<=3?'w':'b',`Difficoltà ${a.diff||'—'} · riferimento ${B.diff}${dd>1?' (più difficile da colpire)':dd<-1?' (più facile da colpire)':''}`);
@@ -132,7 +142,7 @@ function checks(a){if(a.kind==='adv'&&a.tipo==='Minion')return minionChecks(a);c
   if(a.tipo==='Horde'&&(!a.x||!a.hx))add('w','Horde: indica membri per PF e danno ridotto');
   if(['Leader','Support'].includes(a.tipo)&&!(a.feat||[]).some(f=>/allea|altri|avversari|alleat/i.test(f.d)))add('w',`${TL(a.tipo)}: di solito ha una caratteristica che fa agire o potenzia altri avversari`);
   if(a.tipo==='Solo'&&!(a.feat||[]).some(f=>f.t==='Reazione'))add('w','Solo: una Reazione lo aiuta a non subire passivamente il turno dei PG')}
- if(!(a.feat||[]).some(f=>f.p))add('w','Nessuna caratteristica che costa Paura: manca un momento memorabile');
+ if(!(a.feat||[]).some(f=>fcost(f).pc>0))add('w','Nessuna caratteristica che costa Paura: manca un momento memorabile');
  if(a.kind==='env'&&!(a.feat||[]).some(f=>f.q))add('w','Nessuna domanda per il tavolo nelle caratteristiche');
  return out}
 function balanceHTML(){if(kind==='npc'){const n=(cur.combatteRef&&items.find(i=>i.id===cur.combatteRef))||items.find(i=>i.kind==='adv'&&(i.nome||'').trim().toLowerCase()===String(cur.combatte||'').trim().toLowerCase());
@@ -151,10 +161,10 @@ function md(a){const L=[];
  if(a.kind==='enc'){const c=encCalc(a),en=items.find(i=>i.id===a.env);L.push(`### Incontro: ${a.nome||'Senza nome'}`,`**${a.pg} PG · Tier ${a.tier} · Punti battaglia ${c.used}/${c.budget}**`);if(en)L.push(`**Ambiente:** ${en.nome}`);L.push('');(a.rows||[]).forEach(x=>L.push(`- ${x.n}× ${rowName(x)} (${TL(x.tipo)}, Tier ${x.tier})`));return L.join('\n')+'\n'}
  if(a.kind==='adv'){L.push(`### ${a.nome||'Senza nome'}`,`**Tier ${a.tier} · ${TL(a.tipo)}${a.tipo==='Horde'&&a.x?` (${a.x}/HP)`:''}**`);if(a.desc)L.push(`*${a.desc}*`);if(a.motivi)L.push('',`**Motivazioni e Tattiche:** ${a.motivi}`);
   L.push('',`> **Difficoltà:** ${a.diff} | **Soglie:** ${a.tipo==='Minion'?'—':a.mag+'/'+a.gra} | **PF:** ${a.pf||'—'} | **Stress:** ${a.stress||'—'}`,`> **ATK:** ${+a.atk>=0?'+':''}${a.atk} | **${a.attNome||'Attacco'}:** ${a.gitt} | ${a.danno} ${a.dt}`);if(a.esp)L.push(`> **Esperienza:** ${a.esp}`);
-  L.push('','#### CARATTERISTICHE');[...autoFeat(a),...(a.feat||[]).filter(f=>f.n||f.d)].forEach(f=>L.push('',`***${f.n} – ${f.t}:*** ${f.p?'**Spendi una Paura** · ':''}${f.d||''}`));if(a.note)L.push('','---',`**Note GM:** ${a.note}`)}
+  L.push('','#### CARATTERISTICHE');[...autoFeat(a),...(a.feat||[]).filter(f=>f.n||f.d)].forEach(f=>L.push('',`***${f.n} – ${f.t}:*** ${costTxt(f)?'**'+costTxt(f)+'** · ':''}${f.d||''}`));if(a.note)L.push('','---',`**Note GM:** ${a.note}`)}
  else if(a.kind==='env'){L.push(`### ${a.nome||'Senza nome'}`,`**Tier ${a.tier} · ${TL(a.tipo)}**`);if(a.desc)L.push(`*${a.desc}*`);if(a.impulsi)L.push('',`**Impulsi:** ${a.impulsi}`);
   L.push('',`> **Difficoltà:** ${a.diff}`);{const av=[...linked(a).map(x=>`${x.nome} (${TL(x.tipo)})`),a.avv].filter(Boolean).join(', ');if(av)L.push(`> **Avversari potenziali:** ${av}`)}L.push('','#### CARATTERISTICHE');
-  (a.feat||[]).filter(f=>f.n||f.d).forEach(f=>{L.push('',`***${f.n} – ${f.t}:*** ${f.p?'**Spendi una Paura** · ':''}${f.d||''}`);if(f.q)L.push(`*${f.q}*`)});
+  (a.feat||[]).filter(f=>f.n||f.d).forEach(f=>{L.push('',`***${f.n} – ${f.t}:*** ${costTxt(f)?'**'+costTxt(f)+'** · ':''}${f.d||''}`);if(f.q)L.push(`*${f.q}*`)});
   (a.cd||[]).filter(c=>c.n).forEach(c=>L.push('',`***${c.n} – Conto alla rovescia ${c.v} (${c.tipo}):*** ${c.desc?c.desc+' ':''}${c.eff?'**A 0:** '+c.eff:''}`));
   if(a.legami||a.segreti)L.push('','---');if(a.legami)L.push(`**Legami con la campagna:** ${a.legami}`);if(a.segreti)L.push(`**Segreti / Indizi:** ${a.segreti}`)}
  else{const t=(h,rows)=>{const r=(rows||[]).filter(x=>Object.values(x).some(Boolean)).map(x=>h.map((_,j)=>x[['a','b','c'][j]]??''));if(!r.length)r.push(h.map(()=>''));return['| '+h.join(' | ')+' |','|'+h.map(()=>'---').join('|')+'|',...r.map(x=>'| '+x.map(v=>String(v).replace(/\|/g,'/').replace(/\n/g,' ')).join(' | ')+' |')]};
@@ -184,24 +194,31 @@ function renderFilters2(){const types=filt==='adv'?Object.keys(ADV_T):filt==='en
  <label class="f"><span>Ordina per</span><select data-fl="sort">${[['nome','Nome'],['tier','Tier'],['diff','Difficoltà'],['recenti','Ultime modifiche']].map(([v,l])=>`<option value="${v}"${af.sort===v?' selected':''}>${l}</option>`).join('')}</select></label>
  <div class="f fend"><span id="fcount"></span><button data-act="flReset">Azzera filtri</button></div>`;
  if(noTier)af.tier='';if(noDiff){af.dmin='';af.dmax=''}}
-function renderList(){const q=$('#q').value.trim().toLowerCase();if(!$('#filters2').children.length)renderFilters2();
- $('#filters').innerHTML=[['all','Tutte'],['adv','Avversari'],['env','Ambienti'],['npc','NPC'],['enc','Incontri']].map(([k,l])=>`<button aria-pressed="${filt===k}" data-filt="${k}">${l} (${k==='all'?items.length:items.filter(i=>i.kind===k).length})</button>`).join('')+(()=>{const n=[af.tier,af.tipo,af.dmin,af.dmax].filter(v=>v!==''&&v!=null).length;return `<button class="ftog" data-act="fTog" aria-expanded="${fOpen}" aria-controls="filters2">Filtri ${fOpen?'▴':'▾'}${n?` <span class="fbadge">${n}</span>`:''}</button>`})();
- $('#filters2').hidden=!fOpen;
+const PAGE=24;let apage=LS.get('forgia-apage',1),asig=LS.get('forgia-asig',''),lastRes=[];
+function renderList(){const q=$('#q').value.trim().toLowerCase();if(!$('#filters2').children.length)renderFilters2();renderFbar();
  const F=af,num=v=>v===''||v==null?null:+v,dmin=num(F.dmin),dmax=num(F.dmax);
- const res=items.filter(i=>(filt==='all'||i.kind===filt)&&(!q||JSON.stringify(i).toLowerCase().includes(q))
+ const base=i=>inFold(i)&&hasTags(i)&&(!q||(JSON.stringify(i)+' '+(fname(i.cartella)||'')).toLowerCase().includes(q))
   &&(!F.tier||+i.tier===+F.tier)&&(!F.tipo||i.tipo===F.tipo)
-  &&(dmin==null||(i.diff!==undefined&&i.diff!==''&&+i.diff>=dmin))&&(dmax==null||(i.diff!==undefined&&i.diff!==''&&+i.diff<=dmax)))
+  &&(dmin==null||(i.diff!==undefined&&i.diff!==''&&+i.diff>=dmin))&&(dmax==null||(i.diff!==undefined&&i.diff!==''&&+i.diff<=dmax));
+ const scope=items.filter(base);
+ $('#filters').innerHTML=[['all','Tutte'],['adv','Avversari'],['env','Ambienti'],['npc','NPC'],['enc','Incontri']].map(([k,l])=>`<button aria-pressed="${filt===k}" data-filt="${k}">${l} (${k==='all'?scope.length:scope.filter(i=>i.kind===k).length})</button>`).join('')+(()=>{const n=[af.tier,af.tipo,af.dmin,af.dmax].filter(v=>v!==''&&v!=null).length;return `<button class="ftog" data-act="fTog" aria-expanded="${fOpen}" aria-controls="filters2">Filtri ${fOpen?'▴':'▾'}${n?` <span class="fbadge">${n}</span>`:''}</button>`})();
+ $('#filters2').hidden=!fOpen;
+ const res=scope.filter(i=>filt==='all'||i.kind===filt)
   .sort(F.sort==='tier'?(a,b)=>(+a.tier||9)-(+b.tier||9)||(a.nome||'').localeCompare(b.nome||''):F.sort==='diff'?(a,b)=>(+a.diff||99)-(+b.diff||99)||(a.nome||'').localeCompare(b.nome||''):F.sort==='recenti'?(a,b)=>(b.upd||0)-(a.upd||0):(a,b)=>(a.nome||'').localeCompare(b.nome||''));
- const active=F.tier||F.tipo||F.dmin!==''||F.dmax!=='';$('#fcount').textContent=`${res.length} ${res.length===1?'risultato':'risultati'}${active?' con i filtri attivi':''}`;
- $('#list').innerHTML=res.length?`<div class="grid">${res.map(i=>`<div class="tile"><button class="tmain" data-open="${esc(i.id)}"><span class="k">${KIND[i.kind]}</span><b>${esc(i.nome||'Senza nome')}</b><span class="s">${esc(sub(i))}</span></button><div class="tacts"><button class="tedit" data-edit="${esc(i.id)}" aria-label="Modifica ${esc(i.nome||'scheda')}">Modifica</button><button class="tedit tdel" data-delask2="${esc(i.id)}" aria-label="Elimina ${esc(i.nome||'scheda')}">Elimina</button>${i.kind==='enc'?`<button class="tedit tgo" data-gotrk="${esc(i.id)}" aria-label="Apri ${esc(i.nome||'incontro')} nel Tracker">Tracker →</button>`:''}</div></div>`).join('')}</div>`
-  :`<div class="empty">${items.length?'Nessuna scheda corrisponde alla ricerca.':'L\'archivio è vuoto: crea la prima scheda da Avversario, Ambiente o NPC e premi Salva.'}</div>`;
+ const sig=JSON.stringify([filt,afold,atags,q,F.tier,F.tipo,F.dmin,F.dmax,F.sort]);if(sig!==asig){asig=sig;apage=1;LS.set('forgia-asig',asig)}
+ const pages=Math.max(1,Math.ceil(res.length/PAGE));apage=Math.min(Math.max(1,apage),pages);LS.set('forgia-apage',apage);lastRes=res.map(i=>i.id);
+ const from=(apage-1)*PAGE,shown=res.slice(from,from+PAGE);
+ const pager=pages>1?`<nav class="pager" aria-label="Pagine dell'archivio"><button data-apg="${apage-1}"${apage<=1?' disabled':''} aria-label="Pagina precedente">‹ Precedente</button><span><b>Pagina ${apage} di ${pages}</b><span class="st"> · ${from+1}–${from+shown.length} di ${res.length}</span></span><button data-apg="${apage+1}"${apage>=pages?' disabled':''} aria-label="Pagina successiva">Successiva ›</button></nav>`:'';
+ const active=F.tier||F.tipo||F.dmin!==''||F.dmax!==''||atags.length||afold!=='all';$('#fcount').textContent=`${res.length} ${res.length===1?'risultato':'risultati'}${active?' con i filtri attivi':''}`;
+ $('#list').innerHTML=res.length?`${pager}<div class="grid">${shown.map(i=>`<div class="tile${selMode&&sel.has(i.id)?' selt':''}"><button class="tmain" ${selMode?`data-selt="${esc(i.id)}" aria-pressed="${sel.has(i.id)}"`:`data-open="${esc(i.id)}"`}>${selMode?`<span class="tick">${sel.has(i.id)?'✓':''}</span>`:''}<span class="k">${KIND[i.kind]}</span><b>${esc(i.nome||'Senza nome')}</b><span class="s">${esc(sub(i))}</span>${orgLine(i)}</button><div class="tacts"${selMode?' hidden':''}><button class="tedit" data-edit="${esc(i.id)}" aria-label="Modifica ${esc(i.nome||'scheda')}">Modifica</button><button class="tedit tdel" data-delask2="${esc(i.id)}" aria-label="Elimina ${esc(i.nome||'scheda')}">Elimina</button>${i.kind==='enc'?`<button class="tedit tgo" data-gotrk="${esc(i.id)}" aria-label="Apri ${esc(i.nome||'incontro')} nel Tracker">Tracker →</button>`:''}</div></div>`).join('')}</div>${pager}`
+  :`<div class="empty">${items.length?(afold!=='all'||atags.length?'Nessuna scheda in questa cartella o con queste etichette.':'Nessuna scheda corrisponde alla ricerca.'):'L\'archivio è vuoto: crea la prima scheda da Avversario, Ambiente o NPC e premi Salva.'}</div>`;
 }
-function openSheet(html){$('#sheetIn').innerHTML=html;$('#sheet').classList.add('on')}
+function openSheet(html){$('#sheetIn').classList.remove('wide');$('#sheetIn').innerHTML=html;$('#sheet').classList.add('on')}
 function closeSheet(){$('#sheet').classList.remove('on');sheetCur=null;sheetBack=[]}
 let sheetCur=null,sheetBack=[];
 function showItem(id,confirmDel,fromSheet){const i=items.find(x=>x.id===id);if(!i)return;if(fromSheet==='back'){}else if(fromSheet&&sheetCur&&sheetCur!==id)sheetBack.push(sheetCur);else if(!fromSheet)sheetBack=[];sheetCur=id;
  openSheet(`<div class="acts">${sheetBack.length?`<button data-act="sback">← ${esc((items.find(x=>x.id===sheetBack[sheetBack.length-1])||{}).nome||'Indietro')}</button><button data-act="close">Chiudi</button>`:'<button data-act="close">← Indietro</button>'}${i.kind==='enc'?`<button class="pri" data-gotrk="${esc(id)}">Apri nel Tracker →</button>`:''}<button data-edit="${esc(id)}">Modifica</button><button data-copy="${esc(id)}">Copia markdown</button><button data-dl="${esc(id)}">Scarica .md</button><button data-dup="${esc(id)}">Duplica</button>
- ${confirmDel?`<button class="dan" data-delok="${esc(id)}">Conferma eliminazione</button>`:`<button class="dan" data-delask="${esc(id)}">Elimina</button>`}</div>${card(i)}`)}
+ ${confirmDel?`<button class="dan" data-delok="${esc(id)}">Conferma eliminazione</button>`:`<button class="dan" data-delask="${esc(id)}">Elimina</button>`}</div>${orgLine(i)?`<div class="bal" style="padding:10px 14px">${orgLine(i).replace(/<span class="tag2">([^<]*)<\/span>/g,(m,t)=>`<button class="tag2" data-tagf="${t}">${t}</button>`)}</div>`:''}${card(i)}`)}
 
 /* ---------- salvataggio ---------- */
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
@@ -236,7 +253,7 @@ function touch(){drafts[kind]=cur;LS.set('forgia-drafts',drafts);paint()}
 function onField(e){const t=e.target;
  if(t.dataset.k){let v=t.value;if(t.hasAttribute('data-num'))v=v===''?'':+v;cur[t.dataset.k]=v;
   touch();if(t.dataset.k==='tipo'&&kind==='adv'&&e.type==='input'){$('#form').innerHTML=formHTML();$('#form [data-k=tipo]').focus()}}
- else if(t.dataset.l){cur[t.dataset.l][+t.dataset.i][t.dataset.c]=t.type==='checkbox'?t.checked:t.value;touch()}}
+ else if(t.dataset.l){const row=cur[t.dataset.l][+t.dataset.i];row[t.dataset.c]=t.type==='checkbox'?t.checked:t.value;if(t.dataset.c==='pc')row.p=+t.value>0;if(t.dataset.c==='ct'||t.dataset.c==='cv'){const n=Math.max(1,+row.cv||1);if(row.ct==='Paura'){row.pc=String(n);row.sc=''}else if(row.ct==='Stress'){row.sc=String(n);row.pc=''}else{row.pc='0';row.sc='0';row.cv=''}row.p=+row.pc>0}touch()}}
 $('#form').addEventListener('input',onField);
 $('#form').addEventListener('change',e=>{const t=e.target;if(t.dataset.cbref!==undefined){const a=items.find(i=>i.id===t.value);cur.combatteRef=t.value;cur.combatte=a?a.nome:'';touch();return}if(!t.dataset.avvadd||!t.value)return;cur.avvRefs=[...(cur.avvRefs||[]),t.value];$('#form').innerHTML=formHTML();touch()});
 $('#form').addEventListener('click',e=>{const b=e.target.closest('[data-avvx]');if(!b)return;cur.avvRefs.splice(+b.dataset.avvx,1);$('#form').innerHTML=formHTML();touch()});$('#form').addEventListener('change',e=>{if(e.target.type==='checkbox')onField(e)});
@@ -245,7 +262,7 @@ $('#form').addEventListener('click',e=>{const a=e.target.closest('[data-add]'),d
  if(d){cur[d.dataset.del].splice(+d.dataset.i,1);$('#form').innerHTML=formHTML();touch()}});
 
 /* ---------- incontro ---------- */
-const blankEnc=()=>({pg:4,tier:1,easy:false,hard:false,boost:false,env:'',rows:[],nome:'',id:''});
+const blankEnc=()=>({pg:4,tier:1,easy:false,hard:false,boost:false,env:'',rows:[],nome:'',id:'',cartella:'',tags:[]});
 let enc=LS.get('forgia-enc',blankEnc());
 function loadEnc(it){enc={...blankEnc(),...JSON.parse(JSON.stringify(it))};delete enc.kind;delete enc.upd;renderEnc()}
 function encCalc(enc){const r=enc.rows.filter(x=>x.n>0),pg=Math.max(1,+enc.pg||1);let adj=0;const notes=[];
@@ -270,6 +287,7 @@ function renderEnc(){LS.set('forgia-enc',enc);const c=encCalc(enc),advs=items.fi
  ${enc.rows.length?`<table class="stack etab" style="margin-top:14px"><colgroup><col><col class="c-tipo"><col class="c-n"><col class="c-p"><col class="c-x"></colgroup><thead><tr><th>Avversario</th><th>Tipo</th><th>Quanti</th><th class="n">Punti</th><th></th></tr></thead><tbody>${enc.rows.map((x,i)=>`<tr class="${x.n?'':'zero'}"><td>${esc(rowName(x))}</td><td>${esc(TL(x.tipo))} · T${esc(x.tier)}</td><td><span class="step"><button data-en="${i}" data-d="-1" aria-label="Meno"${x.n?'':' disabled'}>−</button><b class="cnt">${x.n}</b><button data-en="${i}" data-d="1" aria-label="Più">+</button></span></td><td class="n">${x.n?(x.tipo==='Minion'?Math.ceil(x.n/c.pg):x.n*COST[x.tipo]):0}</td><td><button class="x" data-enx="${i}" aria-label="Togli ${esc(rowName(x))} dall'incontro">✕</button></td></tr>`).join('')}</tbody></table>`:'<p class="hint" style="margin-top:12px">Nessun avversario ancora.</p>'}</fieldset>
  <fieldset><legend>4 · Salva e gioca</legend><div class="g">
  <label class="f w"><span>Nome dell'incontro</span><input data-encname="1" value="${esc(enc.nome||'')}" placeholder="Es. Agguato al Guado delle Ossa"></label></div>
+ ${orgHTML(enc,'enc').replace('<fieldset class="org"><legend>Organizzazione</legend>','<div class="org-in">').replace(/<\/fieldset>$/,'</div>')}
  <div class="acts" style="margin-top:12px"><button class="pri" data-act="encSave">${enc.id?'Salva modifiche':'Salva in archivio'}</button>${enc.id?'<button data-act="encSaveNew">Salva come nuovo</button>':''}<button data-act="encGo">Vai al Tracker →</button><span class="st" id="encSt">${enc.id?'Caricato dall\'archivio':''}</span></div>
 </fieldset>`;
  const left=c.budget-c.used,pct=Math.min(100,c.budget>0?c.used/c.budget*100:0);
@@ -325,16 +343,17 @@ function cmbHTML(c){const horde=c.tipo==='Horde'&&c.hx&&c.pf>=Math.ceil(c.pfMax/
  ${c.tipo==='Minion'?(gm(c),`<div class="pips mem"><span>Vivi ${c.mem-c.dead}/${c.mem}</span>${pips(c.mem,c.dead,'mem')}</div><div class="gline"><span class="s">Membri del gruppo</span><span class="step"><button class="gsz" data-gm="${c.cid}" data-d="-1" aria-label="Un membro in meno"${c.mem<=1?' disabled':''}>−</button><b class="cnt">${c.mem}</b><button class="gsz" data-gm="${c.cid}" data-d="1" aria-label="Un membro in più">+</button></span></div>`):`<div class="pips"><span>PF ${c.pf}/${c.pfMax}</span>${pips(c.pfMax,c.pf,'pf')}</div>`}
  <div class="pips st"><span>Stress ${c.st}/${c.stMax}</span>${pips(c.stMax,c.st,'st')}</div>
  <div class="cacts"><button class="pri" data-atk="${c.cid}">⚔ Attacca</button><div class="dmg"><input type="number" inputmode="numeric" min="0" data-dmgin="${c.cid}" placeholder="Danni" aria-label="Danni subiti da ${esc(c.nome)}"><button data-dmg="${c.cid}">Applica</button></div></div>
- ${feats.length||info?`<details class="cfeat" data-cfo="${c.cid}"${trk.openF?.[c.cid]?' open':''}><summary>Caratteristiche${feats.length?` (${feats.length})`:''}${feats.some(f=>f.p)?' <span class="fear">Paura</span>':''}</summary>
+ ${feats.length||info?`<details class="cfeat" data-cfo="${c.cid}"${trk.openF?.[c.cid]?' open':''}><summary>Caratteristiche${feats.length?` (${feats.length})`:''}${feats.some(f=>fcost(f).pc)?' <span class="fear">Paura</span>':''}${feats.some(f=>fcost(f).sc)?' <span class="fear stb">Stress</span>':''}</summary>
  ${a&&a.motivi?`<p><b>Motivazioni e tattiche:</b> ${esc(a.motivi)}</p>`:''}${a&&a.esp?`<p><b>Esperienza:</b> ${esc(a.esp)}</p>`:''}
- ${feats.map((f,i)=>`<div class="feat2"><p><b>${esc(f.n||'Senza nome')}</b> – ${esc(f.t)}${f.p?'<span class="fear">Paura</span>':''}</p>${f.d?`<p>${dl(nl(f.d),c.nome+' · '+(f.n||''),c.cid)}</p>`:''}
- ${f.p?`<div class="row"><button data-cfu="${c.cid}" data-i="${i}"${fear<1?' disabled':''}>Usa · spendi 1 Paura</button></div>`:f.t!=='Passiva'?`<div class="row"><button data-cfu="${c.cid}" data-i="${i}">Usa</button></div>`:''}</div>`).join('')}</details>`:''}
+ ${feats.map((f,i)=>`<div class="feat2"><p><b>${esc(f.n||'Senza nome')}</b> – ${esc(f.t)}${costBadges(f)}</p>${f.d?`<p>${dl(nl(f.d),c.nome+' · '+(f.n||''),c.cid)}</p>`:''}
+ ${(()=>{const{pc,sc}=fcost(f);if(!pc&&!sc)return'';const noF=fear<pc,free=Math.max(0,c.stMax-c.st),noS=sc>free;
+  return `<div class="row"><button data-cfu="${c.cid}" data-i="${i}"${noF||noS?' disabled':''}>Usa${pc?` · −${pc} Paura`:''}${sc?` · +${sc} Stress`:''}</button>${noF?'<span class="s">Paura insufficiente</span>':noS?`<span class="s">Stress insufficiente (${free} liber${free===1?'o':'i'})</span>`:''}</div>`})()}</div>`).join('')}</details>`:''}
  ${c.last?`<p class="last">${esc(c.last)}</p>`:''}</article>`}
 function envHTML(){const e=items.find(i=>i.id===trk.env);if(!e)return'';
  return `<details class="envb" open><summary><b>${esc(e.nome)}</b> <span class="s">Tier ${esc(e.tier)} · ${esc(TL(e.tipo))} · Diff ${esc(e.diff)}</span></summary>
  ${e.impulsi?`<p><b>Impulsi:</b> ${esc(e.impulsi)}</p>`:''}<div style="margin:6px 0">${advBox(e,'trk')}</div>
- ${(e.feat||[]).filter(f=>f.n||f.d).map((f,i)=>`<div class="feat2"><p><b>${esc(f.n||'Senza nome')}</b> – ${esc(f.t)}${f.p?'<span class="fear">Paura</span>':''}</p>${f.d?`<p>${dl(nl(f.d),e.nome+' · '+(f.n||''))}</p>`:''}${f.q?`<p class="q2">${nl(f.q)}</p>`:''}
- <div class="row">${f.p?`<button data-envf="${i}"${fear<1?' disabled':''}>Usa · spendi 1 Paura</button>`:`<button data-envf="${i}">Usa</button>`}</div></div>`).join('')}
+ ${(e.feat||[]).filter(f=>f.n||f.d).map((f,i)=>`<div class="feat2"><p><b>${esc(f.n||'Senza nome')}</b> – ${esc(f.t)}${costBadges(f)}</p>${f.d?`<p>${dl(nl(f.d),e.nome+' · '+(f.n||''))}</p>`:''}${f.q?`<p class="q2">${nl(f.q)}</p>`:''}
+ ${(()=>{const{pc}=fcost(f);return pc?`<div class="row"><button data-envf="${i}"${fear<pc?' disabled':''}>Usa · −${pc} Paura</button></div>`:''})()}</div>`).join('')}
  ${(e.cd||[]).filter(c=>c.n).map((c,i)=>{const k=e.id+':'+i,st=parseInt(c.v)||1,v=trk.ecd?.[k]??st;
   return `<div class="feat2 ecd${v<=0?' zero':''}"><div class="ecdh"><span class="ecdv">${v}</span><div><p><b>${esc(c.n)}</b> <span class="s">${esc(c.tipo)} · da ${st}</span></p><p class="q2">${esc(CDH[c.tipo]||'')}</p></div></div>
   ${c.desc?`<p>${dl(nl(c.desc),e.nome+' · '+c.n)}</p>`:''}${c.eff?`<p>${v<=0?'<b>Si attiva:</b> ':'A 0: '}${dl(nl(c.eff),e.nome+' · '+c.n)}</p>`:''}<div class="row"><button class="cdb" data-ecd="${i}" data-n="1" aria-label="Scendi di 1">−1</button><button class="cdb" data-ecd="${i}" data-n="-1" aria-label="Sali di 1">+1</button><button data-ecdr="${i}">Ricomincia</button></div></div>`}).join('')}</details>`}
@@ -374,8 +393,9 @@ $('#v-tracker').addEventListener('click',e=>{const b=e.target.closest('button');
   trk.ecd[k]=v;renderTracker();return}
  if(D.roll){const x=roll(D.roll);if(!x)return;const txt=`${D.ctx?D.ctx+' → ':''}${D.roll}: ${fmt(x)} = ${x.sum+x.b}`;addLog(txt,'roll');const cc=D.cid&&trk.cs.find(q=>q.cid===D.cid);if(cc)cc.last=txt;renderTracker();return}
  if(D.cfu){const c=trk.cs.find(x=>x.cid===D.cfu),a=items.find(i=>i.id===c?.ref),fs=a?[...autoFeat(a),...(a.feat||[]).filter(f=>f.n||f.d)]:autoFeat({tipo:c?.tipo,x:c?.x,hx:c?.hx}),f=fs[+D.i];if(!f)return;
-  if(f.p){if(fear<1)return;setFear(fear-1)}addLog(`${c.nome}: ${f.n}${f.p?' (−1 Paura)':''}`,f.p?'crit':'');renderTracker();return}
- if(D.envf!==undefined){const en=items.find(i=>i.id===trk.env),f=en&&en.feat.filter(x=>x.n||x.d)[+D.envf];if(!f)return;if(f.p){if(fear<1)return;setFear(fear-1)}addLog(`${en.nome}: ${f.n}${f.p?' (−1 Paura)':''}`,f.p?'crit':'');renderTracker();return}
+  const{pc,sc}=fcost(f);if(fear<pc)return;if(pc)setFear(fear-pc);if(sc>Math.max(0,c.stMax-c.st))return;c.st+=sc;
+  addLog(`${c.nome}: ${f.n}${pc||sc?` (${[pc&&`−${pc} Paura`,sc&&`+${sc} Stress`].filter(Boolean).join(', ')})`:''}`,pc?'crit':'');renderTracker();return}
+ if(D.envf!==undefined){const en=items.find(i=>i.id===trk.env),f=en&&en.feat.filter(x=>x.n||x.d)[+D.envf];if(!f)return;const{pc}=fcost(f);if(fear<pc)return;if(pc)setFear(fear-pc);addLog(`${en.nome}: ${f.n}${pc?` (−${pc} Paura)`:''}`,pc?'crit':'');renderTracker();return}
  if(D.pip){const c=C(D.c),i=+D.i;let k=D.pip;if(k==='mem'){gm(c);c.dead=c.dead===i+1?i:i+1;c.out=c.dead>=c.mem}else{c[k]=c[k]===i+1?i:i+1;if(k==='pf')c.out=c.pf>=c.pfMax}}
  else if(D.gm){const c=gm(C(D.gm));c.mem=Math.max(1,c.mem+ +D.d);c.dead=Math.min(c.dead,c.mem);c.out=c.dead>=c.mem;addLog(`${c.nome}: ${+D.d>0?'aggiunto':'tolto'} un membro (${c.mem})`)}
  else if(D.atk)attack(C(D.atk));
@@ -404,6 +424,24 @@ $('#v-riferimento').addEventListener('click',e=>{const cb=e.target.closest('[dat
 /* ---------- versione ---------- */
 /* MAJOR: cambiamenti che rompono i dati salvati o richiedono di rifarli · MINOR: nuove funzioni · PATCH: correzioni e ritocchi */
 const CHANGELOG=[
+ ['1.29.0','2026-12-03','Classi e dominio di Hope & Fear','Tra le classi dei personaggi Assassin, Brawler, Warlock e Witch; tra i domini delle carte il nuovo dominio Dread. Nei menu sono raggruppati sotto «Hope & Fear».'],
+ ['1.28.1','2026-12-03','Personaggi organizzati in gruppi','I PG non usano più le cartelle dell\'archivio: sono organizzati in gruppi con titolo e descrizione, come l\'equipaggiamento.'],
+ ['1.28.0','2026-12-03','Tab Personaggi','Nuova tab nel Compendio con le schede dei PG (identità, tratti, difese, risorse, equipaggiamento, carte, storia e note), organizzabili in cartelle ed etichette; sincronizzazione e JSON inclusi.'],
+ ['1.27.2','2026-12-03','«+ Nuovo» nella cartella aperta','Creando una scheda o un incontro da «+ Nuovo» mentre nell\'archivio è aperta una cartella, la cartella viene già impostata in Organizzazione.'],
+ ['1.27.1','2026-12-03','Allineamenti nei pannelli','La scritta «Ordina:» nel pannello delle cartelle (e i testi accanto ai pulsanti negli altri pannelli) è centrata in verticale con i pulsanti.'],
+ ['1.27.0','2026-12-03','Archivio a pagine','L\'archivio mostra 24 schede per pagina, con i controlli sopra e sotto l\'elenco; si torna a pagina 1 quando cambiano filtri, cartella, etichette o ricerca, e la pagina viene ricordata.'],
+ ['1.26.2','2026-12-03','Contatori delle categorie aggiornati','I numeri accanto a Tutte, Avversari, Ambienti, NPC e Incontri contano solo le schede visibili con la cartella, le etichette, la ricerca e i filtri attivi.'],
+ ['1.26.1','2026-12-03','Barra delle cartelle più ariosa','Più spazio tra la ricerca e la barra delle cartelle, che ora ha anche l\'etichetta «Cartelle» come quella delle etichette.'],
+ ['1.26.0','2026-12-03','Cartelle anche quando sono tante','Nella barra solo Tutte, le cartelle fissate (☆) e le ultime usate; «Tutte le cartelle…» apre un pannello con ricerca, ordinamento e creazione al volo, usato anche per scegliere la cartella nei moduli e per spostare più schede.'],
+ ['1.25.0','2026-12-03','Cartelle ed etichette nell\'archivio','Ogni scheda (anche gli incontri) può stare in una cartella e avere etichette libere; nell\'archivio si filtra per cartella e per etichette, e con «Seleziona» si spostano o etichettano più schede insieme.'],
+ ['1.24.7','2026-12-02','Novità: solo le ultime 10','L\'elenco delle novità mostra solo gli ultimi 10 aggiornamenti.'],
+ ['1.24.6','2026-12-02','Targhetta Stress senza «1»','Con un costo di 1 la targhetta dice solo «Stress», con 2 o più «N Stress», come già per la Paura.'],
+ ['1.24.5','2026-12-02','Stress pieno blocca le caratteristiche','Annullata la 1.24.1: gli avversari non convertono lo Stress in PF. Se non hanno abbastanza Stress libero, le caratteristiche che costano Stress non si possono usare.'],
+ ['1.24.4','2026-12-01','«Usa» solo con un costo','Nel Tracker il pulsante «Usa» compare solo sulle caratteristiche che costano Paura o Stress, sia per gli avversari sia per l\'ambiente.'],
+ ['1.24.3','2026-12-01','Costo «Nessuno»','Nel menu del costo delle caratteristiche «Dal testo» diventa «Nessuno»: il costo si imposta solo dal menu. Le caratteristiche vecchie vengono convertite leggendo il costo dal testo una sola volta.'],
+ ['1.24.2','2026-12-01','Costo in Paura oppure in Stress','Ogni caratteristica degli avversari ha un solo costo: si sceglie Paura o Stress e la quantità; non si possono più avere entrambi.'],
+ ['1.24.1','2026-12-01','Stress pieno diventa PF','Se un avversario deve segnare Stress ma non ha più spazio, segna invece 1 PF per ogni Stress mancante; il pulsante «Usa» lo indica prima di premerlo.'],
+ ['1.24.0','2026-12-01','Costi di Paura e Stress nelle caratteristiche','Ogni caratteristica ha un costo in Paura (anche 2, 3 o più) e, per gli avversari, in Stress; se non è impostato viene letto dal testo («Spendi 2 Paura», «Segna uno Stress»). Nel Tracker «Usa» toglie la Paura e segna lo Stress sull\'avversario.'],
  ['1.23.0','2026-12-01','Riferimento: sezione Danni ampliata','Ordine di applicazione (somma, resistenza, armatura, soglie), tabella dei PF, tiro di danno con Competenza e critico, tipi di danno e regole da ricordare.'],
  ['1.22.0','2026-12-01','Costi medi dal manuale','Nel Riferimento, sezione Economia, la tabella dei costi medi del manuale (sacco al posto di sacchetto) e un pulsante per copiarli nel listino della campagna.'],
  ['1.21.2','2026-12-01','Riferimento: Difficoltà più leggibile','La scala della Difficoltà è una griglia di riquadri; la tabella per Tier ha colonne centrate e allineate.'],
@@ -446,7 +484,7 @@ const VERSION=CHANGELOG[0][0],fmtD=d=>{const[a,b]=d.split(' ');const[y,m,g]=a.sp
 $('#ver').textContent=`v${VERSION} · ${fmtD(CHANGELOG[0][1])}`;$('#ver').setAttribute('aria-label',`Versione ${VERSION}, aggiornata il ${fmtD(CHANGELOG[0][1])}. Apri le novità`);
 const lvl=v=>v.endsWith('.0.0')?'maj':v.endsWith('.0')?'min':'';
 function showChangelog(){openSheet(`<div class="bal"><h3>Versione ${VERSION}</h3><p class="st">Ultima modifica: ${fmtD(CHANGELOG[0][1])}</p><p class="ref">Maggiore: cambia il modo in cui sono salvati i dati · Minore: nuove funzioni · Correzione: ritocchi e sistemazioni.</p>
- <ul class="chg">${CHANGELOG.map(([v,dt,t,d])=>`<li class="${lvl(v)}"><b>${v}</b> <span class="st">${lvl(v)==='maj'?'maggiore':lvl(v)==='min'?'nuove funzioni':'correzione'} · ${fmtD(dt)}</span><p><b style="font-family:inherit">${esc(t)}</b></p><p>${esc(d)}</p></li>`).join('')}</ul>
+ <ul class="chg">${CHANGELOG.slice(0,10).map(([v,dt,t,d])=>`<li class="${lvl(v)}"><b>${v}</b> <span class="st">${lvl(v)==='maj'?'maggiore':lvl(v)==='min'?'nuove funzioni':'correzione'} · ${fmtD(dt)}</span><p><b style="font-family:inherit">${esc(t)}</b></p><p>${esc(d)}</p></li>`).join('')}</ul>
  <div class="acts" style="margin-top:14px"><button data-act="close">Chiudi</button></div></div>`)}
 
 /* ---------- equipaggiamento ---------- */
@@ -482,8 +520,8 @@ function renderEquip(){const box=$('#eqList');if(!box)return;const q=eqQ;
    return `<details class="ecat" data-eqc="${esc(ok)}"${o2?' open':''}><summary>${pl} <span class="acount">${list.length}</span><button class="eqadd" data-eqact="inew" data-g="${esc(g.id)}" data-c="${k}" aria-label="Aggiungi ${sg.toLowerCase()}">+ ${sg}</button></summary>
    ${list.map(o=>`<div class="eqi"><div><b>${esc(o.nome||'Senza nome')}</b>${eqLine(o)?`<p class="s">${esc(eqLine(o))}</p>`:''}${eqText(o)?`<p>${esc(eqText(o))}</p>`:''}${o.desc?`<p class="it">${esc(o.desc)}</p>`:''}</div>
    <div class="eqb"><button data-eqact="iedit" data-g="${esc(g.id)}" data-i="${esc(o.id)}">Modifica</button><button class="dan" data-eqact="idel" data-g="${esc(g.id)}" data-i="${esc(o.id)}" aria-label="Elimina ${esc(o.nome||'oggetto')}">✕</button></div></div>`).join('')}${list.length?'':'<p class="s" style="margin:0 0 8px">Nessun oggetto: usa il pulsante qui sopra.</p>'}</details>`}).join('')}</details>`}).join('')}
-async function saveGrp(g){g.upd=Date.now();eqNorm(g);await api(`/api/gruppi/equip/${encodeURIComponent(g.id)}`,'PUT',JSON.parse(JSON.stringify(g)));equip=equip.filter(x=>x.id!==g.id).concat(g);if($('#v-equipaggiamento').classList.contains('on'))renderEquip()}
-async function delGrp(id){await api(`/api/gruppi/equip/${encodeURIComponent(id)}`,'DELETE');equip=equip.filter(x=>x.id!==id);if($('#v-equipaggiamento').classList.contains('on'))renderEquip()}
+async function saveGrp(g){g.upd=Date.now();eqNorm(g);await api(`/api/collezioni/equip/${encodeURIComponent(g.id)}`,'PUT',JSON.parse(JSON.stringify(g)));equip=equip.filter(x=>x.id!==g.id).concat(g);if($('#v-equipaggiamento').classList.contains('on'))renderEquip()}
+async function delGrp(id){await api(`/api/collezioni/equip/${encodeURIComponent(id)}`,'DELETE');equip=equip.filter(x=>x.id!==id);if($('#v-equipaggiamento').classList.contains('on'))renderEquip()}
 function eqField([k,l,t,o],v){v=v??'';const a=`data-ef="${k}"`;
  if(t==='tier')return `<label class="f"><span>${l}</span><select ${a}><option value="">—</option>${[1,2,3,4].map(n=>`<option value="${n}"${+v===n?' selected':''}>Tier ${n}</option>`).join('')}</select></label>`;
  if(t==='sel')return `<label class="f"><span>${l}</span><select ${a}><option value="">—</option>${o.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
@@ -518,6 +556,7 @@ $('#eqQ').addEventListener('input',e=>{eqQ=e.target.value.trim().toLowerCase();r
 
 /* ---------- carte di dominio ---------- */
 const DOMS=[['Arcana','#7b4fa8'],['Blade','#b8323b'],['Bone','#8a8f98'],['Codex','#2f6fb3'],['Grace','#c4508f'],['Midnight','#3a3550'],['Sage','#3f8a4f'],['Splendor','#c9a227'],['Valor','#d8742c']];
+const DOMS_HF=[['Dread','#4b2a3f']];DOMS_HF.forEach(d=>DOMS.push(d));
 const DCOL=Object.fromEntries(DOMS);
 const DTYPE=['Ability (Abilità)','Spell (Incantesimo)','Grimoire (Grimorio)'];
 let doms=[],dmQ='',dmOpen=LS.get('forgia-dmopen',{});
@@ -539,8 +578,8 @@ function renderDom(){const box=$('#dmList');if(!box)return;const q=dmQ;
   ${order.length?order.map(d=>{const list=byD[d].sort(dmSort),ok=g.id+':'+d,o2=q?true:(dmOpen[ok]??true);
    return `<details class="ecat" data-dmc="${esc(ok)}"${o2?' open':''}><summary><span class="ddot" style="background:${DCOL[d]||'#8a6d3b'}"></span>${esc(d)} <span class="acount">${list.length}</span><button class="eqadd" data-dmact="cnew" data-g="${esc(g.id)}" data-d="${esc(d)}" aria-label="Aggiungi carta ${esc(d)}">+ Carta</button></summary>
    <div class="dgrid">${list.map(c=>dcard(c,g)).join('')}</div></details>`}).join(''):'<p class="s" style="margin:4px 0 10px">Nessuna carta in questo gruppo: usa «+ Carta di dominio».</p>'}</details>`}).join('')}
-async function saveDG(g){g.upd=Date.now();await api(`/api/gruppi/domini/${encodeURIComponent(g.id)}`,'PUT',JSON.parse(JSON.stringify(g)));doms=doms.filter(x=>x.id!==g.id).concat(g);if($('#v-domini').classList.contains('on'))renderDom()}
-async function delDG(id){await api(`/api/gruppi/domini/${encodeURIComponent(id)}`,'DELETE');doms=doms.filter(x=>x.id!==id);if($('#v-domini').classList.contains('on'))renderDom()}
+async function saveDG(g){g.upd=Date.now();await api(`/api/collezioni/domini/${encodeURIComponent(g.id)}`,'PUT',JSON.parse(JSON.stringify(g)));doms=doms.filter(x=>x.id!==g.id).concat(g);if($('#v-domini').classList.contains('on'))renderDom()}
+async function delDG(id){await api(`/api/collezioni/domini/${encodeURIComponent(id)}`,'DELETE');doms=doms.filter(x=>x.id!==id);if($('#v-domini').classList.contains('on'))renderDom()}
 function dgForm(g){openSheet(`<div class="bal"><h3>${g?'Modifica gruppo':'Nuovo gruppo'}</h3><div class="g">
  <label class="f w"><span>Titolo</span><input data-ef="nome" value="${esc(g?.nome||'')}" placeholder="Es. Carte di Alarian, Grimorio di Kaela"></label>
  <label class="f w"><span>Descrizione</span><textarea data-ef="desc" placeholder="Per chi sono, da dove vengono, quando si sbloccano…">${esc(g?.desc||'')}</textarea></label></div>
@@ -548,7 +587,7 @@ function dgForm(g){openSheet(`<div class="bal"><h3>${g?'Modifica gruppo':'Nuovo 
 function dcForm(g,c,dom){const std=c?(DCOL[c.dom]?c.dom:''):(DCOL[dom]?dom:''),cust=c?(c.domc||(!DCOL[c.dom]?c.dom||'':'')):(!DCOL[dom]&&dom?dom:'');
  openSheet(`<div class="bal"><h3>${c?'Modifica carta':'Nuova carta di dominio'}</h3><p class="st">Gruppo: ${esc(g.nome)}</p><div class="g">
  ${eqField(['nome','Nome della carta','text','Es. Lama del crepuscolo'],c?.nome)}
- <label class="f"><span>Dominio</span><select data-ef="dom"><option value="">—</option>${DOMS.map(([d])=>`<option${d===std?' selected':''}>${d}</option>`).join('')}</select></label>
+ <label class="f"><span>Dominio</span><select data-ef="dom"><option value="">—</option><optgroup label="Manuale base">${DOMS.filter(([d])=>!DOMS_HF.some(h=>h[0]===d)).map(([d])=>`<option${d===std?' selected':''}>${d}</option>`).join('')}</optgroup><optgroup label="Hope & Fear">${DOMS_HF.map(([d])=>`<option${d===std?' selected':''}>${d}</option>`).join('')}</optgroup></select></label>
  ${eqField(['domc','Oppure dominio personalizzato','text','Es. Tempesta'],cust)}
  <label class="f"><span>Livello</span><select data-ef="liv"><option value="">—</option>${Array.from({length:10},(_,i)=>`<option${+c?.liv===i+1?' selected':''}>${i+1}</option>`).join('')}</select></label>
  ${eqField(['tipo','Tipo','sel',DTYPE],c?.tipo)}
@@ -580,34 +619,206 @@ $('#dmQ').addEventListener('input',e=>{dmQ=e.target.value.trim().toLowerCase();r
 const KHASH={adv:'avversario',env:'ambiente',npc:'npc'};
 function draftDirty(k){const d=drafts[k];if(!d)return false;const sv=d.id&&items.find(i=>i.id===d.id);return sv?stable(sv)!==stable(d):stable(d)!==stable(blank[k]())}
 function newOf(k,force){if(k==='enc'){if(!force&&(enc.rows.length||enc.nome)){openSheet(`<div class="bal"><h3>Incontro in preparazione</h3><p>In Incontro c'è già ${enc.nome?`«${esc(enc.nome)}»`:'un incontro'} con ${encN(enc)} avversari${enc.id?'':' non salvato'}.</p><div class="acts"><button data-act="close">Annulla</button><button data-newk="enc" data-keep="1">Apri quello</button><button class="pri dangerbtn" data-newk="enc" data-force="1">Svuota e crea nuovo</button></div></div>`);return}
-  if(force)enc=blankEnc();LS.set('forgia-enc',enc);closeSheet();location.hash='incontro';if(location.hash==='#incontro')renderEnc();return}
+  if(force)enc=blankEnc();if(!enc.id&&!enc.cartella&&fname(afold))enc.cartella=afold;LS.set('forgia-enc',enc);closeSheet();location.hash='incontro';if(location.hash==='#incontro')renderEnc();return}
  if(!force&&draftDirty(k)){openSheet(`<div class="bal"><h3>Bozza non salvata</h3><p>Nella scheda ${esc(KIND[k])} c'è «${esc(drafts[k].nome||'Senza nome')}» con modifiche non salvate.</p><div class="acts"><button data-act="close">Annulla</button><button data-newk="${k}" data-keep="1">Riprendi la bozza</button><button class="pri dangerbtn" data-newk="${k}" data-force="1">Scarta e crea nuova</button></div></div>`);return}
- if(force||!draftDirty(k))drafts[k]=blank[k]();LS.set('forgia-drafts',drafts);keepDraft=true;closeSheet();if(location.hash==='#'+KHASH[k])route();else location.hash=KHASH[k]}
+ if(force||!draftDirty(k)){drafts[k]=blank[k]();if(fname(afold))drafts[k].cartella=afold}LS.set('forgia-drafts',drafts);keepDraft=true;closeSheet();if(location.hash==='#'+KHASH[k])route();else location.hash=KHASH[k]}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-newk],[data-act="newMenu"]');if(!b)return;
  if(b.dataset.act==='newMenu'){openSheet(`<div class="bal"><h3>Cosa vuoi creare?</h3><div class="newgrid">${[['adv','Avversario','Statistiche, attacco, caratteristiche'],['env','Ambiente','Impulsi, caratteristiche, conti alla rovescia'],['npc','NPC','Obiettivi, hooks, segreto'],['enc','Incontro','Gruppo, ambiente, avversari']].map(([k,l,d])=>`<button class="newopt" data-newk="${k}"><b>${l}</b><span>${d}</span></button>`).join('')}</div><div class="acts" style="margin-top:12px"><button data-act="close">Annulla</button></div></div>`);return}
  const k=b.dataset.newk;if(b.dataset.keep){keepDraft=true;closeSheet();location.hash=k==='enc'?'incontro':KHASH[k];return}newOf(k,!!b.dataset.force)});
 
+/* ---------- cartelle ed etichette ---------- */
+let folders=LS.get('forgia-folders',[]),afold=LS.get('forgia-afold','all'),atags=LS.get('forgia-atags',[]),selMode=false,sel=new Set(),foldTarget=null;
+const fname=id=>id&&(folders.find(f=>f.id===id)||{}).nome;
+const tagsOf=i=>Array.isArray(i.tags)?i.tags:[];
+const inFold=i=>afold==='all'||(afold==='none'?!fname(i.cartella):i.cartella===afold);
+const hasTags=i=>atags.every(t=>tagsOf(i).some(x=>x.toLowerCase()===t.toLowerCase()));
+const sortF=()=>{folders=folders.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''))};
+async function saveFolders(){sortF();LS.set('forgia-folders',folders);try{await api('/api/stato','PUT',{cartelle:JSON.parse(JSON.stringify(folders))})}catch{setSync('Cartelle non salvate: server non raggiungibile')}renderList()}
+function addTag(o,v){const t=String(v||'').replace(/,/g,' ').trim().slice(0,40);if(!t)return false;o.tags=tagsOf(o).slice();if(o.tags.some(x=>x.toLowerCase()===t.toLowerCase()))return false;o.tags.push(t);return true}
+function orgHTML(o,ctx){return `<fieldset class="org"><legend>Organizzazione</legend><div class="g">
+ <div class="f"><span>Cartella</span><button type="button" class="fpbtn" data-fpopen="${ctx==='enc'?'enc':'editor'}">${esc(fname(o.cartella)||'Senza cartella')} <span aria-hidden="true">▾</span></button></div>
+ <label class="f s2"><span>Etichette</span><input data-tagin="${ctx}" placeholder="Scrivi e premi Invio (es. non morti, palude)" autocomplete="off"></label></div>
+ <div class="chiprow" style="margin-top:8px">${tagsOf(o).map((t,i)=>`<span class="achip tagc">${esc(t)}<button type="button" class="x" data-tagx="${ctx}" data-i="${i}" aria-label="Togli etichetta ${esc(t)}">✕</button></span>`).join('')||'<span class="st">Nessuna etichetta</span>'}</div></fieldset>`}
+function orgLine(i){const f=fname(i.cartella),t=tagsOf(i);return f||t.length?`<p class="orgl">${f?`<span class="fold">${esc(f)}</span>`:''}${t.map(x=>`<span class="tag2">${esc(x)}</span>`).join('')}</p>`:''}
+function renderFbar(){const cnt=id=>items.filter(i=>id==='all'||(id==='none'?!fname(i.cartella):i.cartella===id)).length;
+ if(afold!=='all'&&afold!=='none'&&!fname(afold))afold='all';
+ const pins=folders.filter(f=>f.pin),rec=folders.filter(f=>!f.pin&&frec[f.id]).sort((a,b)=>frec[b.id]-frec[a.id]).slice(0,3),act=folders.find(f=>f.id===afold);
+ const show=[...pins,...rec];if(act&&!show.includes(act))show.push(act);
+ $('#fbar').innerHTML='<span class="fl">Cartelle</span>'+[['all','Tutte'],...show.map(f=>[f.id,f.nome,f.pin])].map(([id,n,p])=>`<button class="fchip${id==='all'?'':' isf'}${p?' pinned':''}" aria-pressed="${afold===id}" data-fold="${esc(id)}">${esc(n)} <span class="fc">${cnt(id)}</span></button>`).join('')
+  +(afold==='none'?`<button class="fchip" aria-pressed="true" data-fold="none">Senza cartella <span class="fc">${cnt('none')}</span></button>`:'')
+  +`<button class="fchip fman" data-fpopen="filter">Tutte le cartelle… <span class="fc">${folders.length}</span></button>`;
+ const all={};items.forEach(i=>tagsOf(i).forEach(t=>{const k=t.toLowerCase();all[k]=all[k]||{t,n:0};all[k].n++}));const L=Object.values(all).sort((a,b)=>b.n-a.n||a.t.localeCompare(b.t));
+ atags=atags.filter(t=>all[t.toLowerCase()]);
+ $('#tagbar').innerHTML=L.length?`<span class="fl">Etichette</span>${L.map(x=>`<button class="tchip" aria-pressed="${atags.some(t=>t.toLowerCase()===x.t.toLowerCase())}" data-tagf="${esc(x.t)}">${esc(x.t)} <span class="fc">${x.n}</span></button>`).join('')}${atags.length?'<button class="tchip tclr" data-act="tagClr">✕ Togli etichette</button>':''}`:'';
+ $('#bulk').innerHTML=selMode?`<div class="bulkbar"><b>${sel.size} selezionat${sel.size===1?'a':'e'}</b>
+ <button data-fpopen="bulk"${sel.size?'':' disabled'}>Sposta in cartella…</button>
+ <span class="dmg" style="max-width:280px"><input data-bulktag="1" placeholder="Etichetta da aggiungere" aria-label="Etichetta da aggiungere"><button data-act="bulkTag">Aggiungi</button></span>
+ <button data-act="selAll">Seleziona tutte${lastRes.length>PAGE?` (${lastRes.length})`:''}</button><button class="pri" data-act="selOff">Fine</button><span class="st" id="bulkSt"></span></div>`:''}
+function foldSheet(target){foldTarget=target;openSheet(`<div class="bal"><h3>Nuova cartella</h3><div class="g"><label class="f w"><span>Nome</span><input id="nfName" placeholder="Es. Atto I – Il Guado, Capitale, Nemici ricorrenti"></label></div><div class="acts" style="margin-top:12px"><button data-act="close">Annulla</button><button class="pri" data-act="foldCreate">Crea</button></div></div>`);setTimeout(()=>$('#nfName')?.focus(),30)}
+function foldManage(confirmId){const cnt=id=>items.filter(i=>i.cartella===id).length;openSheet(`<div class="bal"><h3>Gestisci cartelle</h3>
+ ${folders.length?folders.map(f=>`<div class="lrow2" style="grid-template-columns:minmax(0,1fr) auto auto"><input data-frn="${esc(f.id)}" value="${esc(f.nome)}" aria-label="Nome cartella"><span class="st" style="align-self:center">${cnt(f.id)} schede</span>${confirmId===f.id?`<button class="dangerbtn" data-fdelok="${esc(f.id)}">Conferma</button>`:`<button class="x dan" data-fdel="${esc(f.id)}" aria-label="Elimina cartella ${esc(f.nome)}">✕</button>`}</div>`).join(''):'<p class="st">Nessuna cartella ancora.</p>'}
+ ${confirmId?`<p class="ref">Eliminando la cartella le schede non vengono cancellate: passano in «Senza cartella».</p>`:''}
+ <div class="dmg" style="margin-top:10px"><input id="nfName" placeholder="Nuova cartella"><button data-act="foldCreate">Crea</button></div>
+ <p class="ref">Per rinominare, modifica il nome e tocca fuori dal campo.</p><div class="acts" style="margin-top:8px"><button class="pri" data-act="close">Fatto</button></div></div>`);foldTarget='manage'}
+async function bulkApply(fn,msg){const ids=[...sel];let n=0;for(const id of ids){const it=items.find(x=>x.id===id);if(!it)continue;const c=JSON.parse(JSON.stringify(it));if(fn(c)===false)continue;try{await store(c);n++}catch{}const st=$('#bulkSt');if(st)st.textContent=`${n}/${ids.length}…`}renderList();const st=$('#bulkSt');if(st)st.textContent=`${msg}: ${n} ✓`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-apg]');if(!b||b.disabled)return;apage=+b.dataset.apg;LS.set('forgia-apage',apage);renderList();const l=$('#list');window.scrollTo({top:l.getBoundingClientRect().top+scrollY-(document.querySelector('.top').offsetHeight)-12,behavior:'auto'})});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-fold],[data-tagf],[data-act],[data-fdel],[data-fdelok],[data-selt],[data-tagx]');if(!b)return;const D=b.dataset;
+ if(D.fold!==undefined){afold=D.fold;touchF(afold);LS.set('forgia-afold',afold);renderList();return}
+ if(D.tagf!==undefined){const t=D.tagf,k=atags.findIndex(x=>x.toLowerCase()===t.toLowerCase());k>=0?atags.splice(k,1):atags.push(t);LS.set('forgia-atags',atags);if(location.hash!=='#archivio'){closeSheet();location.hash='archivio'}else renderList();return}
+ if(D.selt){sel.has(D.selt)?sel.delete(D.selt):sel.add(D.selt);renderList();return}
+ if(D.tagx!==undefined){const o=D.tagx==='enc'?enc:cur;o.tags=tagsOf(o).filter((_,i)=>i!==+D.i);if(D.tagx==='enc')renderEnc();else{$('#form').innerHTML=formHTML();touch()}return}
+ if(D.fdel){foldManage(D.fdel);return}
+ if(D.fdelok){folders=folders.filter(f=>f.id!==D.fdelok);if(afold===D.fdelok)afold='all';await saveFolders();foldManage();return}
+ switch(D.act){
+  case 'tagClr':atags=[];LS.set('forgia-atags',atags);renderList();break;
+  case 'foldMan':foldManage();break;
+  case 'foldCreate':{const n=($('#nfName')?.value||'').trim();if(!n)return;let f=folders.find(x=>x.nome.toLowerCase()===n.toLowerCase());if(!f){f={id:uid(),nome:n};folders.push(f);await saveFolders()}
+   if(foldTarget==='editor'){cur.cartella=f.id;closeSheet();$('#form').innerHTML=formHTML();touch()}else if(foldTarget==='enc'){enc.cartella=f.id;closeSheet();renderEnc()}else if(foldTarget==='bulk'){closeSheet();await bulkApply(c=>{c.cartella=f.id},`Spostate in «${f.nome}»`)}else foldManage();break}
+  case 'selMode':selMode=true;sel.clear();renderList();break;
+  case 'selOff':selMode=false;sel.clear();renderList();break;
+  case 'selAll':lastRes.forEach(id=>sel.add(id));renderList();break;
+  case 'bulkTag':{const v=($('[data-bulktag]')?.value||'').trim();if(!v||!sel.size)return;await bulkApply(c=>addTag(c,v),`Etichetta «${v}» aggiunta`);break}
+ }});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.frn){const f=folders.find(x=>x.id===t.dataset.frn),v=t.value.trim();if(f&&v&&v!==f.nome){f.nome=v;await saveFolders()}else if(f)t.value=f.nome;return}
+ if(t.dataset.org){const o=t.dataset.org==='enc'?enc:cur;if(t.value==='__new'){t.value=o.cartella||'';foldSheet(t.dataset.org==='enc'?'enc':'editor');return}o.cartella=t.value;if(t.dataset.org==='enc'){LS.set('forgia-enc',enc)}else touch();return}
+ if(t.dataset.bulkfold){const v=t.value;t.value='';if(!v||!sel.size)return;if(v==='__new'){foldSheet('bulk');return}await bulkApply(c=>{c.cartella=v==='__none'?'':v},v==='__none'?'Tolte dalla cartella':`Spostate in «${fname(v)}»`)}});
+document.addEventListener('keydown',e=>{const t=e.target;if(!t.dataset)return;
+ if(t.dataset.tagin&&(e.key==='Enter'||e.key===',')){e.preventDefault();const o=t.dataset.tagin==='enc'?enc:cur;if(addTag(o,t.value)){if(t.dataset.tagin==='enc'){LS.set('forgia-enc',enc);renderEnc()}else{$('#form').innerHTML=formHTML();touch()}const n=document.querySelector(`[data-tagin="${t.dataset.tagin}"]`);n&&n.focus()}else t.value=''}
+ if(t.dataset.bulktag&&e.key==='Enter'){e.preventDefault();$('[data-act=bulkTag]')?.click()}
+ if(t.id==='nfName'&&e.key==='Enter'){e.preventDefault();$('#sheetIn [data-act=foldCreate]')?.click()}});
+document.addEventListener('focusout',e=>{const t=e.target;if(!t.dataset||!t.dataset.tagin||!t.value.trim())return;const o=t.dataset.tagin==='enc'?enc:cur;if(addTag(o,t.value)){if(t.dataset.tagin==='enc'){LS.set('forgia-enc',enc);renderEnc()}else{$('#form').innerHTML=formHTML();touch()}}});
+
+/* ---------- selettore cartelle ---------- */
+let frec=LS.get('forgia-frecent',{}),fpMode='filter',fpSort=LS.get('forgia-fpsort','nome');
+const touchF=id=>{if(!id||id==='all'||id==='none')return;frec[id]=Date.now();LS.set('forgia-frecent',frec)};
+const fcount=id=>items.filter(i=>id==='all'||(id==='none'?!fname(i.cartella):i.cartella===id)).length;
+function fpList(){const q=($('#fpQ')?.value||'').trim().toLowerCase();let L=folders.filter(f=>!q||f.nome.toLowerCase().includes(q));
+ L=L.slice().sort(fpSort==='recenti'?(a,b)=>(frec[b.id]||0)-(frec[a.id]||0)||a.nome.localeCompare(b.nome):(a,b)=>(b.pin?1:0)-(a.pin?1:0)||a.nome.localeCompare(b.nome));
+ const curSel=fpMode==='filter'?afold:fpMode==='enc'?enc.cartella:fpMode==='editor'?cur.cartella:null;
+ const exact=folders.some(f=>f.nome.toLowerCase()===q);
+ $('#fpList').innerHTML=`${!q?`<button class="fprow" data-fpick="${fpMode==='filter'?'all':''}"${fpMode==='bulk'?' hidden':''}><b>${fpMode==='filter'?'Tutte le schede':'Senza cartella'}</b><span class="fc">${fpMode==='filter'?fcount('all'):''}</span></button>${fpMode==='filter'?`<button class="fprow" data-fpick="none"><b>Senza cartella</b><span class="fc">${fcount('none')}</span></button>`:''}${fpMode==='bulk'?`<button class="fprow" data-fpick="__none"><b>Togli dalla cartella</b></button>`:''}`:''}
+ ${L.map(f=>`<div class="fprow2${curSel===f.id?' on':''}"><button class="fprow" data-fpick="${esc(f.id)}"><b>${esc(f.nome)}</b><span class="fc">${fcount(f.id)} schede</span></button><button class="fpin${f.pin?' on':''}" data-fpin="${esc(f.id)}" aria-label="${f.pin?'Togli dalle fissate':'Fissa nella barra'}" title="${f.pin?'Fissata nella barra':'Fissa nella barra'}">${f.pin?'★':'☆'}</button></div>`).join('')}
+ ${q&&!exact?`<button class="fprow fnew" data-fpnew="1">+ Crea la cartella «${esc(($('#fpQ').value||'').trim())}»</button>`:''}
+ ${!L.length&&!q?'<p class="st">Nessuna cartella ancora: scrivi un nome qui sopra per crearla.</p>':''}`}
+function openFoldPicker(mode){fpMode=mode;openSheet(`<div class="bal"><h3>${mode==='filter'?'Cartelle':mode==='bulk'?'Sposta le schede selezionate in…':'Scegli la cartella'}</h3>
+ <input id="fpQ" type="search" placeholder="Cerca o scrivi una nuova cartella" autocomplete="off" style="margin-bottom:10px">
+ <div class="acts" style="margin-bottom:8px"><span class="st">Ordina:</span><button class="fsort" data-fpsort="nome" aria-pressed="${fpSort==='nome'}">Fissate e nome</button><button class="fsort" data-fpsort="recenti" aria-pressed="${fpSort==='recenti'}">Usate di recente</button></div>
+ <div id="fpList" class="fplist"></div>
+ <p class="ref">☆ fissa una cartella nella barra dell'archivio.</p>
+ <div class="acts"><button data-act="close">Chiudi</button>${mode==='filter'?'<button data-act="foldMan">Rinomina o elimina</button>':''}</div></div>`);fpList();setTimeout(()=>$('#fpQ')?.focus(),30)}
+async function fpPick(id){touchF(id);
+ if(fpMode==='filter'){afold=id||'all';LS.set('forgia-afold',afold);closeSheet();renderList()}
+ else if(fpMode==='editor'){cur.cartella=id;closeSheet();$('#form').innerHTML=formHTML();touch()}
+ else if(fpMode==='enc'){enc.cartella=id;LS.set('forgia-enc',enc);closeSheet();renderEnc()}
+ else if(fpMode==='bulk'){closeSheet();await bulkApply(c=>{c.cartella=id==='__none'?'':id},id==='__none'?'Tolte dalla cartella':`Spostate in «${fname(id)}»`)}}
+document.addEventListener('input',e=>{if(e.target.id==='fpQ')fpList()});
+document.addEventListener('keydown',e=>{if(e.target.id!=='fpQ'||e.key!=='Enter')return;e.preventDefault();const b=$('#fpList .fprow2 [data-fpick]')||$('#fpList [data-fpnew]');b&&b.click()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-fpick],[data-fpin],[data-fpnew],[data-fpsort],[data-fpopen]');if(!b)return;const D=b.dataset;
+ if(D.fpopen){openFoldPicker(D.fpopen);return}
+ if(D.fpsort){fpSort=D.fpsort;LS.set('forgia-fpsort',fpSort);document.querySelectorAll('[data-fpsort]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.fpsort===fpSort));fpList();return}
+ if(D.fpin){const f=folders.find(x=>x.id===D.fpin);if(f){f.pin=!f.pin;await saveFolders();fpList()}return}
+ if(D.fpnew){const n=($('#fpQ').value||'').trim();if(!n)return;const f={id:uid(),nome:n};folders.push(f);await saveFolders();await fpPick(f.id);return}
+ if(D.fpick!==undefined)await fpPick(D.fpick)});
+
+/* ---------- personaggi giocanti ---------- */
+const CLASSES=['Bard','Druid','Guardian','Ranger','Rogue','Seraph','Sorcerer','Warrior','Wizard'];
+const CLASSES_HF=['Assassin','Brawler','Warlock','Witch'];
+const PTRAITS=[['agi','Agilità'],['str','Forza'],['fin','Finezza'],['ist','Istinto'],['pre','Presenza'],['con','Conoscenza']];
+let pcs=[],pgQ='',pgGroups=LS.get('forgia-pggroups',[]),pgOpen=LS.get('forgia-pgopen',{});
+const gname=id=>id&&(pgGroups.find(g=>g.id===id)||{}).nome;
+const pgTier=l=>!l?'':+l<=1?1:+l<=4?2:+l<=7?3:4;
+const pgClass=p=>(p.classec||'').trim()||p.classe||'';
+function pgCard(p){const cl=pgClass(p);return `<div class="tile"><button class="tmain" data-pgopen="${esc(p.id)}"><span class="k">${esc(p.giocatore?'Giocatore: '+p.giocatore:'Personaggio')}</span><b>${esc(p.nome||'Senza nome')}</b>
+ <span class="s">${esc([cl&&(cl+(p.sotto?' · '+p.sotto:'')),p.liv&&`Livello ${p.liv} (Tier ${pgTier(p.liv)})`].filter(Boolean).join(' · '))}</span><span class="s">${esc([p.asc,p.comu].filter(Boolean).join(' · '))}</span></button>
+ <div class="tacts"><button class="tedit" data-pgedit="${esc(p.id)}">Modifica</button><button class="tedit tdel" data-pgdel="${esc(p.id)}" aria-label="Elimina ${esc(p.nome||'personaggio')}">Elimina</button></div></div>`}
+function renderPg(){const box=$('#pgList');if(!box)return;const q=pgQ;
+ const match=p=>!q||(JSON.stringify(p)+' '+(gname(p.gruppo)||'')).toLowerCase().includes(q);
+ const gs=pgGroups.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
+ const secs=[...gs.map(g=>({g,list:pcs.filter(p=>p.gruppo===g.id)})),{g:null,list:pcs.filter(p=>!gname(p.gruppo))}];
+ const vis=secs.map(x=>({...x,shown:x.list.filter(match),gm:q&&x.g&&((x.g.nome||'')+' '+(x.g.desc||'')).toLowerCase().includes(q)})).filter(x=>x.g?(!q||x.shown.length||x.gm):x.list.length&&(!q||x.shown.length));
+ box.innerHTML=!pcs.length&&!pgGroups.length?`<div class="empty">Nessun personaggio ancora. Crea un gruppo (es. «Gruppo del martedì») con «+ Nuovo gruppo», poi aggiungi i PG.</div>`
+ :!vis.length?`<div class="empty">Nessun personaggio corrisponde alla ricerca.</div>`
+ :vis.map(({g,list,shown,gm})=>{const all=(q&&!gm?shown:list).slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));const key=g?g.id:'__none',op=q?true:(pgOpen[key]??true);
+  return `<details class="grp" data-pgo="${esc(key)}"${op?' open':''}><summary><div><b>${esc(g?g.nome:'Senza gruppo')}</b><span class="acount">${list.length}</span>${g&&g.desc?`<p class="s">${esc(g.desc)}</p>`:''}</div></summary>
+  ${g?`<div class="grpacts"><button class="pri" data-pgg="pnew" data-g="${esc(g.id)}">+ Personaggio</button><button data-pgg="gedit" data-g="${esc(g.id)}">Modifica gruppo</button><button class="dan" data-pgg="gdel" data-g="${esc(g.id)}">Elimina gruppo</button></div>`:''}
+  ${all.length?`<div class="grid">${all.map(pgCard).join('')}</div>`:'<p class="s" style="margin:4px 0 10px">Nessun personaggio in questo gruppo: usa «+ Personaggio».</p>'}</details>`}).join('')}
+async function savePgGroups(){pgGroups=pgGroups.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));LS.set('forgia-pggroups',pgGroups);try{await api('/api/stato','PUT',{gruppiPg:JSON.parse(JSON.stringify(pgGroups))})}catch{setSync('Gruppi non salvati: server non raggiungibile')}renderPg()}
+function pgGroupForm(g){openSheet(`<div class="bal"><h3>${g?'Modifica gruppo':'Nuovo gruppo'}</h3><div class="g">
+ <label class="f w"><span>Titolo</span><input data-ef="nome" value="${esc(g?.nome||'')}" placeholder="Es. Gruppo del martedì, One-shot di Natale"></label>
+ <label class="f w"><span>Descrizione</span><textarea data-ef="desc" placeholder="Giocatori, campagna, quando giocate…">${esc(g?.desc||'')}</textarea></label></div>
+ <div class="acts" style="margin-top:12px"><button data-act="close">Annulla</button><button class="pri" data-pgg="gsave" data-g="${esc(g?.id||'')}">Salva</button></div><p class="st" id="eqSt"></p></div>`);setTimeout(()=>$('#sheetIn [data-ef=nome]')?.focus(),30)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pgg]');if(!b)return;const D=b.dataset,g=pgGroups.find(x=>x.id===D.g);
+ if(D.pgg==='gnew')pgGroupForm(null);
+ else if(D.pgg==='gedit'&&g)pgGroupForm(g);
+ else if(D.pgg==='gsave'){const v=readForm();if(!v.nome){$('#eqSt').textContent='Dai un titolo al gruppo';return}if(g){g.nome=v.nome;g.desc=v.desc}else{const ng={id:uid(),nome:v.nome,desc:v.desc};pgGroups.push(ng);pgOpen[ng.id]=true;LS.set('forgia-pgopen',pgOpen)}await savePgGroups();closeSheet()}
+ else if(D.pgg==='gdel'&&g){const n=pcs.filter(p=>p.gruppo===g.id).length;confirmSheet('Eliminare il gruppo?',`Il gruppo <b>«${esc(g.nome)}»</b>${n===1?' e il suo personaggio verranno eliminati':n?` e i suoi ${n} personaggi verranno eliminati`:' verrà eliminato'} su tutti i dispositivi. Non si può annullare.`,'Elimina gruppo',`data-pgg="gdelok" data-g="${esc(g.id)}"`)}
+ else if(D.pgg==='gdelok'&&g){b.disabled=true;for(const p of pcs.filter(p=>p.gruppo===g.id)){try{await delPg(p.id)}catch{}}pgGroups=pgGroups.filter(x=>x.id!==g.id);await savePgGroups();closeSheet()}
+ else if(D.pgg==='pnew')pgForm(null,D.g)});
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.dataset||!d.dataset.pgo||pgQ)return;pgOpen[d.dataset.pgo]=d.open;LS.set('forgia-pgopen',pgOpen)},true);
+async function savePg(p){p.upd=Date.now();await api(`/api/collezioni/personaggi/${encodeURIComponent(p.id)}`,'PUT',JSON.parse(JSON.stringify(p)));pcs=pcs.filter(x=>x.id!==p.id).concat(p);if($('#v-personaggi').classList.contains('on'))renderPg()}
+async function delPg(id){await api(`/api/collezioni/personaggi/${encodeURIComponent(id)}`,'DELETE');pcs=pcs.filter(x=>x.id!==id);if($('#v-personaggi').classList.contains('on'))renderPg()}
+const sgn=v=>v===''||v==null?'—':(+v>=0?'+':'')+(+v);
+function pgView(p){const cl=pgClass(p);const st=(l,v)=>`<div><b>${esc(v===''||v==null?'—':v)}</b><span>${l}</span></div>`;
+ openSheet(`<div class="acts"><button data-act="close">← Indietro</button><button data-pgedit="${esc(p.id)}">Modifica</button>${gname(p.gruppo)?`<span class="fold" style="font-size:14px;padding:4px 12px">${esc(gname(p.gruppo))}</span>`:''}</div>
+ <article class="card"><header><h3>${esc(p.nome||'Senza nome')}</h3><p>${esc([cl,p.sotto,p.liv&&`Livello ${p.liv} · Tier ${pgTier(p.liv)}`].filter(Boolean).join(' · '))}${p.giocatore?` · giocato da ${esc(p.giocatore)}`:''}</p></header><div class="cb">
+ ${p.asc||p.comu?`<p><b>Ascendenza:</b> ${esc(p.asc||'—')} · <b>Comunità:</b> ${esc(p.comu||'—')}</p>`:''}
+ <div class="stats st7">${st('Evasione',p.eva)}${st('Armatura',p.arm)}${st('Soglie',(p.mag||'—')+'/'+(p.gra||'—'))}${st('PF',p.pf)}${st('Stress',p.stress)}${st('Speranza',p.hope)}${st('Competenza',p.prof)}</div>
+ <div class="stats st6">${PTRAITS.map(([k,l])=>`<div><b>${esc(sgn(p[k]))}</b><span>${l}</span></div>`).join('')}</div>
+ ${[['Esperienze',p.esp],['Armi',p.armi],['Armatura indossata',p.armatura],['Inventario',p.inv],['Oro',p.oro],['Carte di dominio',p.carte],['Background',p.bg],['Legami',p.leg],['Note del GM',p.note]].filter(x=>x[1]).map(([t,v])=>`<p class="sec">${t}</p><p>${nl(v)}</p>`).join('')}</div></article>`);
+ $('#sheet>div').classList.add('wide')}
+function pgForm(p,gid){const dflt={stress:'6',hope:'6',prof:'1'};const v=k=>p?p[k]:dflt[k];const F2=(k,l,t,o)=>eqField([k,l,t,o],v(k));
+ openSheet(`<div class="bal"><h3>${p?'Modifica personaggio':'Nuovo personaggio'}</h3>
+ <p class="sec2">Identità</p><div class="g">${F2('nome','Nome del PG','text','Es. Kaela Ventonero')}${F2('giocatore','Giocatore','text','')}
+ <label class="f"><span>Classe</span><select data-ef="classe"><option value="">—</option><optgroup label="Manuale base">${CLASSES.map(c=>`<option${v('classe')===c?' selected':''}>${c}</option>`).join('')}</optgroup><optgroup label="Hope & Fear">${CLASSES_HF.map(c=>`<option${v('classe')===c?' selected':''}>${c}</option>`).join('')}</optgroup></select></label>
+ ${F2('classec','Oppure classe personalizzata','text','')}${F2('sotto','Sottoclasse','text','')}
+ <label class="f"><span>Livello</span><select data-ef="liv"><option value="">—</option>${Array.from({length:10},(_,i)=>`<option${+v('liv')===i+1?' selected':''}>${i+1}</option>`).join('')}</select></label>
+ ${F2('asc','Ascendenza','text','')}${F2('comu','Comunità','text','')}</div>
+ <p class="sec2">Tratti</p><div class="g">${PTRAITS.map(([k,l])=>F2(k,l,'num','0')).join('')}</div>
+ <p class="sec2">Difese e risorse</p><div class="g">${F2('eva','Evasione','num','')}${F2('arm','Punteggio armatura','num','')}${F2('mag','Soglia Maggiore','num','')}${F2('gra','Soglia Grave','num','')}${F2('pf','PF massimi','num','')}${F2('stress','Stress massimo','num','6')}${F2('hope','Speranza massima','num','6')}${F2('prof','Competenza','num','1')}</div>
+ <p class="sec2">Equipaggiamento e carte</p><div class="g">${F2('esp','Esperienze (una per riga)','area','Navigatore +2 · Cuore impavido +2')}${F2('armi','Armi','area','Primaria: … · Secondaria: …')}${F2('armatura','Armatura indossata','text','')}${F2('inv','Inventario','area','')}${F2('oro','Oro','text','2 manciate, 1 sacco')}${F2('carte','Carte di dominio','area','Una per riga')}</div>
+ <p class="sec2">Storia e note</p><div class="g">${F2('bg','Background','area','Origini, domande di background…')}${F2('leg','Legami','area','Con gli altri PG')}${F2('note','Note del GM','area','Segreti, agganci per la trama…')}</div>
+ <p class="sec2">Gruppo</p><div class="g"><label class="f"><span>Gruppo</span><select data-ef="gruppo"><option value="">Senza gruppo</option>${pgGroups.map(g=>`<option value="${esc(g.id)}"${(p?p.gruppo:gid)===g.id?' selected':''}>${esc(g.nome)}</option>`).join('')}</select></label></div>
+ <div class="acts" style="margin-top:14px"><button data-act="close">Annulla</button><button class="pri" data-pgsave="${esc(p?.id||'')}">Salva</button></div><p class="st" id="eqSt"></p></div>`);
+ $('#sheet>div').classList.add('wide');setTimeout(()=>$('#sheetIn [data-ef=nome]')?.focus(),30)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pgopen],[data-pgedit],[data-pgdel],[data-pgdelok],[data-pgsave],[data-act="pgNew"]');if(!b)return;const D=b.dataset,P=id=>pcs.find(x=>x.id===id);
+ if(D.act==='pgNew')return pgForm(null);
+ if(D.pgopen){const p=P(D.pgopen);if(p)pgView(p);return}
+ if(D.pgedit){const p=P(D.pgedit);if(p)pgForm(p);return}
+ if(D.pgdel){const p=P(D.pgdel);if(p)confirmSheet('Eliminare il personaggio?',`La scheda di <b>«${esc(p.nome)}»</b> verrà eliminata su tutti i dispositivi. Non si può annullare.`,'Elimina',`data-pgdelok="${esc(p.id)}"`);return}
+ if(D.pgdelok){b.disabled=true;try{await delPg(D.pgdelok)}catch{}closeSheet();return}
+ if(D.pgsave!==undefined){const v=readForm();if(!v.nome){const s=$('#eqSt');if(s)s.textContent='Dai un nome al personaggio';return}
+  const old=P(D.pgsave);const np={...(old||{}),...v,id:old?old.id:uid()};delete np.cartella;delete np.tags;if(np.gruppo){pgOpen[np.gruppo]=true;LS.set('forgia-pgopen',pgOpen)}
+  b.disabled=true;try{await savePg(np);closeSheet()}catch{b.disabled=false;const s=$('#eqSt');if(s)s.textContent='Salvataggio non riuscito, riprova'}}});
+$('#pgQ').addEventListener('input',e=>{pgQ=e.target.value.trim().toLowerCase();renderPg()});
+
 /* ---------- JSON ---------- */
 const KINDS=['adv','env','npc','enc'];
-async function jsonOut(){const data={app:'forgia-del-gm',versione:1,app_versione:VERSION,app_data:CHANGELOG[0][1],esportato:new Date().toISOString(),schede:items.map(i=>JSON.parse(JSON.stringify(i))),equipaggiamento:equip.map(g=>JSON.parse(JSON.stringify(g))),carte_dominio:doms.map(g=>JSON.parse(JSON.stringify(g))),riferimento:refData};
+async function jsonOut(){const data={app:'forgia-del-gm',versione:1,app_versione:VERSION,app_data:CHANGELOG[0][1],esportato:new Date().toISOString(),schede:items.map(i=>JSON.parse(JSON.stringify(i))),equipaggiamento:equip.map(g=>JSON.parse(JSON.stringify(g))),carte_dominio:doms.map(g=>JSON.parse(JSON.stringify(g))),cartelle:folders,personaggi:pcs.map(p=>JSON.parse(JSON.stringify(p))),gruppi_pg:pgGroups,riferimento:refData};
  const text=JSON.stringify(data,null,2),name=`forgia-archivio-${new Date().toISOString().slice(0,10)}.json`;
  try{saveFile(name,text)}catch{fallback(text)}}
 let pending=null;
 function jsonParse(text){let d;try{d=JSON.parse(text)}catch{return{err:'Il file non è un JSON valido.'}}
- const arr=Array.isArray(d)?d:Array.isArray(d?.schede)?d.schede:Array.isArray(d?.equipaggiamento)||Array.isArray(d?.carte_dominio)?[]:null;if(!arr)return{err:'Non trovo un elenco di schede nel file.'};
+ const arr=Array.isArray(d)?d:Array.isArray(d?.schede)?d.schede:Array.isArray(d?.equipaggiamento)||Array.isArray(d?.carte_dominio)||Array.isArray(d?.personaggi)?[]:null;if(!arr)return{err:'Non trovo un elenco di schede nel file.'};
  const ok=arr.filter(x=>x&&typeof x==='object'&&KINDS.includes(x.kind)&&typeof x.nome==='string').map(x=>{const c=JSON.parse(JSON.stringify(x));c.id=typeof c.id==='string'&&/^[\w\-.~:@+]{1,120}$/.test(c.id)?c.id:uid();return c});
  const eq=(!Array.isArray(d)&&Array.isArray(d?.equipaggiamento)?d.equipaggiamento:[]).filter(g=>g&&typeof g==='object'&&typeof g.nome==='string').map(g=>{const c=JSON.parse(JSON.stringify(g));c.id=typeof c.id==='string'&&/^[\w\-.~:@+]{1,120}$/.test(c.id)?c.id:uid();c.items=Array.isArray(c.items)?c.items.map(o=>o&&o.cat==='consumabile'?{...o,cat:'provvista'}:o).filter(o=>o&&typeof o==='object'&&CATM[o.cat]).map(o=>({...o,id:typeof o.id==='string'?o.id:uid()})):[];return c});
  const dg=(!Array.isArray(d)&&Array.isArray(d?.carte_dominio)?d.carte_dominio:[]).filter(g=>g&&typeof g==='object'&&typeof g.nome==='string').map(g=>{const c=JSON.parse(JSON.stringify(g));c.id=typeof c.id==='string'&&/^[\w\-.~:@+]{1,120}$/.test(c.id)?c.id:uid();c.cards=Array.isArray(c.cards)?c.cards.filter(o=>o&&typeof o==='object'&&typeof o.nome==='string').map(o=>({...o,id:typeof o.id==='string'?o.id:uid()})):[];return c});
- return{ok,eq,dg,skip:arr.length-ok.length,ref:d&&!Array.isArray(d)&&d.riferimento&&typeof d.riferimento==='object'?d.riferimento:null}}
+ const cf=(!Array.isArray(d)&&Array.isArray(d?.cartelle)?d.cartelle:[]).filter(f=>f&&typeof f.id==='string'&&typeof f.nome==='string').map(f=>({id:f.id,nome:f.nome,pin:!!f.pin}));
+ const pgi=(!Array.isArray(d)&&Array.isArray(d?.personaggi)?d.personaggi:[]).filter(p=>p&&typeof p==='object'&&typeof p.nome==='string').map(p=>{const c=JSON.parse(JSON.stringify(p));c.id=typeof c.id==='string'&&/^[\w\-.~:@+]{1,120}$/.test(c.id)?c.id:uid();return c});
+ const pgg=(!Array.isArray(d)&&Array.isArray(d?.gruppi_pg)?d.gruppi_pg:[]).filter(g=>g&&typeof g.id==='string'&&typeof g.nome==='string').map(g=>({id:g.id,nome:g.nome,desc:String(g.desc||'')}));
+ return{ok,eq,dg,cf,pgi,pgg,skip:arr.length-ok.length,ref:d&&!Array.isArray(d)&&d.riferimento&&typeof d.riferimento==='object'?d.riferimento:null}}
 function jsonPreview(res){if(res.err){openSheet(`<div class="bal"><h3>Importazione non riuscita</h3><p>${esc(res.err)}</p><div class="acts"><button data-act="close">Chiudi</button></div></div>`);return}
- pending=res;const ex=res.ok.filter(x=>items.some(i=>i.id===x.id)).length+res.eq.filter(g=>equip.some(x=>x.id===g.id)).length+res.dg.filter(g=>doms.some(x=>x.id===g.id)).length,nw=res.ok.length+res.eq.length+res.dg.length-ex,cnt=k=>res.ok.filter(x=>x.kind===k).length;
- openSheet(`<div class="bal"><h3>Importa JSON</h3><p>Trovate <b>${res.ok.length}</b> schede: ${cnt('adv')} avversari, ${cnt('env')} ambienti, ${cnt('npc')} NPC, ${cnt('enc')} incontri.${res.skip?` ${res.skip} elementi non riconosciuti verranno ignorati.`:''}${res.eq.length?` Inoltre <b>${res.eq.length}</b> gruppi di equipaggiamento (${res.eq.filter(g=>equip.some(x=>x.id===g.id)).length} già presenti).`:''}${res.dg.length?` E <b>${res.dg.length}</b> gruppi di carte di dominio (${res.dg.filter(g=>doms.some(x=>x.id===g.id)).length} già presenti).`:''}</p>
+ pending=res;const ex=res.ok.filter(x=>items.some(i=>i.id===x.id)).length+res.eq.filter(g=>equip.some(x=>x.id===g.id)).length+res.dg.filter(g=>doms.some(x=>x.id===g.id)).length+res.pgi.filter(g=>pcs.some(x=>x.id===g.id)).length,nw=res.ok.length+res.eq.length+res.dg.length+res.pgi.length-ex,cnt=k=>res.ok.filter(x=>x.kind===k).length;
+ openSheet(`<div class="bal"><h3>Importa JSON</h3><p>Trovate <b>${res.ok.length}</b> schede: ${cnt('adv')} avversari, ${cnt('env')} ambienti, ${cnt('npc')} NPC, ${cnt('enc')} incontri.${res.skip?` ${res.skip} elementi non riconosciuti verranno ignorati.`:''}${res.eq.length?` Inoltre <b>${res.eq.length}</b> gruppi di equipaggiamento (${res.eq.filter(g=>equip.some(x=>x.id===g.id)).length} già presenti).`:''}${res.dg.length?` E <b>${res.dg.length}</b> gruppi di carte di dominio (${res.dg.filter(g=>doms.some(x=>x.id===g.id)).length} già presenti).`:''}${res.pgi.length?` E <b>${res.pgi.length}</b> personaggi (${res.pgi.filter(g=>pcs.some(x=>x.id===g.id)).length} già presenti).`:''}</p>
  <p><b>${nw}</b> nuove · <b>${ex}</b> già presenti nell'archivio (stesso identificativo).</p>
  ${res.ref?`<label class="chk" style="color:var(--ink)"><input type="checkbox" id="impRef">Sostituisci anche listino e note del Riferimento</label>`:''}
- <div class="acts" style="margin-top:12px"><button data-act="close">Annulla</button>${nw&&ex?`<button data-act="impNew">Importa solo le nuove (${nw})</button>`:''}${ex?`<button class="pri" data-act="impAll">Importa e aggiorna le esistenti (${res.ok.length+res.eq.length+res.dg.length})</button>`:`<button class="pri" data-act="impAll">Importa (${res.ok.length+res.eq.length+res.dg.length})</button>`}</div><p class="st" id="impSt"></p></div>`)}
+ <div class="acts" style="margin-top:12px"><button data-act="close">Annulla</button>${nw&&ex?`<button data-act="impNew">Importa solo le nuove (${nw})</button>`:''}${ex?`<button class="pri" data-act="impAll">Importa e aggiorna le esistenti (${res.ok.length+res.eq.length+res.dg.length+res.pgi.length})</button>`:`<button class="pri" data-act="impAll">Importa (${res.ok.length+res.eq.length+res.dg.length+res.pgi.length})</button>`}</div><p class="st" id="impSt"></p></div>`)}
 async function jsonImport(onlyNew){const res=pending;if(!res)return;const list=onlyNew?res.ok.filter(x=>!items.some(i=>i.id===x.id)):res.ok;const withRef=$('#impRef')?.checked;
  let n=0,fail=0;for(const it of list){try{await store(it);n++}catch(e){fail++;if(e?.code==='quota_exceeded')break}$('#impSt').textContent=`Importate ${n} di ${list.length}…`}
  for(const g of (onlyNew?res.eq.filter(x=>!equip.some(y=>y.id===x.id)):res.eq)){try{await saveGrp(g);n++}catch{fail++}}
+ {const add=(res.cf||[]).filter(f=>!folders.some(x=>x.id===f.id));if(add.length){folders=folders.concat(add);await saveFolders()}}
+ {const add=(res.pgg||[]).filter(g=>!pgGroups.some(x=>x.id===g.id));if(add.length){pgGroups=pgGroups.concat(add);await savePgGroups()}}
+ for(const g of (onlyNew?res.pgi.filter(x=>!pcs.some(y=>y.id===x.id)):res.pgi)){try{await savePg(g);n++}catch{fail++}}
  for(const g of (onlyNew?res.dg.filter(x=>!doms.some(y=>y.id===x.id)):res.dg)){try{await saveDG(g);n++}catch{fail++}}
  if(withRef&&res.ref){refData={listino:Array.isArray(res.ref.listino)?res.ref.listino.map(x=>({v:String(x?.v??''),p:String(x?.p??'')})):[],note:String(res.ref.note??'')};saveRef();renderRef()}
  pending=null;$('#impSt').textContent=`Fatto: ${n} elementi importati${fail?`, ${fail} non riuscite`:''}.`;renderList()}
@@ -653,28 +864,30 @@ $('#q').addEventListener('input',renderList);
 $('#filters2').addEventListener('input',e=>{const k=e.target.dataset.fl;if(!k)return;af[k]=e.target.value;LS.set('forgia-fl',af);renderList()});
 
 /* ---------- viste ---------- */
-const SECS=[['archivio','Archivio',[['archivio','Archivio']]],['crea','Crea',[['avversario','Avversario'],['ambiente','Ambiente'],['npc','NPC']]],['gioca','Gioca',[['incontro','Incontro'],['tracker','Tracker']]],['compendio','Compendio',[['equipaggiamento','Equipaggiamento'],['domini','Carte di dominio'],['riferimento','Riferimento']]]];
+const SECS=[['archivio','Archivio',[['archivio','Archivio']]],['crea','Crea',[['avversario','Avversario'],['ambiente','Ambiente'],['npc','NPC']]],['gioca','Gioca',[['incontro','Incontro'],['tracker','Tracker']]],['compendio','Compendio',[['personaggi','Personaggi'],['equipaggiamento','Equipaggiamento'],['domini','Carte di dominio'],['riferimento','Riferimento']]]];
 let secLast=LS.get('forgia-seclast',{});
 function renderNav(h){const sec=SECS.find(x=>x[2].some(y=>y[0]===h))||SECS[0];if(sec[2].length>1){secLast[sec[0]]=h;LS.set('forgia-seclast',secLast)}
  document.querySelectorAll('#nav a').forEach(a=>{const S=SECS.find(x=>x[0]===a.dataset.sec);a.setAttribute('href','#'+(secLast[S[0]]||S[2][0][0]));a.toggleAttribute('aria-current',S===sec)});
  $('#subnav').innerHTML=sec[2].length>1?sec[2].map(([k,l])=>`<a href="#${k}"${k===h?' aria-current="page"':''}>${l}</a>`).join(''):''}
 {const top=document.querySelector('.top');const setH=()=>document.documentElement.style.setProperty('--hh',top.offsetHeight+'px');new ResizeObserver(setH).observe(top);setH()}
 let keepDraft=false;
-function route(){closeSheet();const h=location.hash.slice(1)||'archivio';const v=VIEW_KIND[h]?'editor':(['archivio','incontro','tracker','riferimento','equipaggiamento','domini'].includes(h)?h:'archivio');
+function route(){closeSheet();const h=location.hash.slice(1)||'archivio';const v=VIEW_KIND[h]?'editor':(['archivio','incontro','tracker','riferimento','equipaggiamento','domini','personaggi'].includes(h)?h:'archivio');
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
- renderNav(VIEW_KIND[h]||['archivio','incontro','tracker','riferimento','equipaggiamento','domini'].includes(h)?h:'archivio');
+ renderNav(VIEW_KIND[h]||['archivio','incontro','tracker','riferimento','equipaggiamento','domini','personaggi'].includes(h)?h:'archivio');
  renderList();if(v==='editor'){kind=VIEW_KIND[h];if(!keepDraft){const d=drafts[kind],sv=d&&d.id&&items.find(i=>i.id===d.id);if(sv&&stable(sv)===stable(d)){drafts[kind]=blank[kind]();LS.set('forgia-drafts',drafts)}}keepDraft=false;loadEditor()}
-if(v==='incontro')renderEnc();if(v==='tracker')renderTracker();if(v==='riferimento')renderRef();if(v==='equipaggiamento')renderEquip();if(v==='domini')renderDom();window.scrollTo(0,0)}
+if(v==='incontro')renderEnc();if(v==='tracker')renderTracker();if(v==='riferimento')renderRef();if(v==='equipaggiamento')renderEquip();if(v==='domini')renderDom();if(v==='personaggi')renderPg();window.scrollTo(0,0)}
 addEventListener('hashchange',route);route();
 
 /* ---------- caricamento iniziale dal server ---------- */
 (async()=>{
  try{
-  const [schede,gEquip,gDomini,stato]=await Promise.all([api('/api/schede'),api('/api/gruppi/equip'),api('/api/gruppi/domini'),api('/api/stato')]);
-  items=schede;equip=gEquip.map(eqNorm);doms=gDomini;
+  const [schede,gEquip,gDomini,gPers,stato]=await Promise.all([api('/api/schede'),api('/api/collezioni/equip'),api('/api/collezioni/domini'),api('/api/collezioni/personaggi'),api('/api/stato')]);
+  items=schede;equip=gEquip.map(eqNorm);doms=gDomini;pcs=gPers;
   if(stato.riferimento){refData={listino:Array.isArray(stato.riferimento.listino)?stato.riferimento.listino.map(x=>({...x})):[],note:String(stato.riferimento.note||'')};LS.set('forgia-ref',refData)}
   if(typeof stato.paura==='number'){fear=stato.paura;lastFearSent=fear;LS.set('forgia-fear',fear)}
+  if(Array.isArray(stato.cartelle)){folders=stato.cartelle.filter(f=>f&&typeof f.id==='string'&&typeof f.nome==='string').map(f=>({id:f.id,nome:f.nome,pin:!!f.pin}));sortF();LS.set('forgia-folders',folders)}
+  if(Array.isArray(stato.gruppiPg)){pgGroups=stato.gruppiPg.filter(g=>g&&typeof g.id==='string'&&typeof g.nome==='string').map(g=>({id:g.id,nome:g.nome,desc:String(g.desc||'')}));LS.set('forgia-pggroups',pgGroups)}
   setSync('Salvato sul server locale')
- }catch{items=[];equip=[];doms=[];setSync('Server non raggiungibile: le modifiche non verranno salvate')}
+ }catch{items=[];equip=[];doms=[];pcs=[];setSync('Server non raggiungibile: le modifiche non verranno salvate')}
  route();renderFear()})();
 }
