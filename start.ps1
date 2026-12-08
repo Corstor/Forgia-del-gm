@@ -72,14 +72,23 @@ try {
         Write-Host "Using portable Node.js $(& node.exe -v)"
     }
 
-    # 2. Install the dependencies the first time.
+    # 2. Install the dependencies the first time. When the frontend is already built (public\) only what the server
+    #    needs is installed; otherwise everything, because building the frontend needs Vite.
+    $IsBuilt = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'public\index.html')
     if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'node_modules\express'))) {
         Write-Host 'Installing dependencies ...'
-        & npm.cmd install --no-audit --no-fund
+        if ($IsBuilt) { & npm.cmd install --omit=dev --no-audit --no-fund } else { & npm.cmd install --no-audit --no-fund }
         if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
     }
 
-    # 3. Open the browser shortly after the server starts, then run the server (Ctrl+C to stop).
+    # 3. Build the frontend if it is not built yet.
+    if (-not $IsBuilt) {
+        Write-Host 'Building the frontend ...'
+        & npm.cmd run build
+        if ($LASTEXITCODE -ne 0) { throw 'npm run build failed' }
+    }
+
+    # 4. Open the browser shortly after the server starts, then run the server (Ctrl+C to stop).
     Start-Job -ScriptBlock { param($u) Start-Sleep -Seconds 2; Start-Process $u } -ArgumentList $Url | Out-Null
     & node.exe server.js
     if ($LASTEXITCODE -ne 0) { throw "Server exited with code $LASTEXITCODE" }

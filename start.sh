@@ -100,13 +100,24 @@ else
   echo "Using portable Node.js $(node -v)"
 fi
 
-# 2. Install the dependencies the first time.
+# 2. Install the dependencies the first time. When the frontend is already built (public/) only what the server
+#    needs is installed; otherwise everything, because building the frontend needs Vite.
 if [ ! -d node_modules/express ]; then
   echo "Installing dependencies ..."
-  npm install --no-audit --no-fund
+  if [ -f public/index.html ]; then
+    npm install --omit=dev --no-audit --no-fund
+  else
+    npm install --no-audit --no-fund
+  fi
 fi
 
-# 3. Open the browser shortly after the server starts (best effort), then run the server.
+# 3. Build the frontend if it is not built yet.
+if [ ! -f public/index.html ]; then
+  echo "Building the frontend ..."
+  npm run build
+fi
+
+# 4. Open the browser shortly after the server starts (best effort), then run the server.
 (
   sleep 2
   if command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL"

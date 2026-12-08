@@ -14,11 +14,14 @@ module.exports = {
   /** Network interface. Use HOST=0.0.0.0 to reach the server from other devices on the LAN. */
   HOST: process.env.HOST || 'localhost',
 
-  /** Folder holding the JSON files with the saved data. */
-  DATA_DIR: path.join(ROOT_DIR, 'data'),
+  /** Folder holding the JSON files with the saved data. Override with FORGIA_DATA_DIR (the integration tests do). */
+  DATA_DIR: process.env.FORGIA_DATA_DIR || path.join(ROOT_DIR, 'data'),
 
-  /** Folder with the static frontend (index.html, app.js, ...). */
+  /** Folder with the built Vue frontend (output of `npm run build`). */
   PUBLIC_DIR: path.join(ROOT_DIR, 'public'),
+
+  /** Folder with the previous vanilla-JS frontend, served at /legacy until the Vue port is complete. */
+  LEGACY_DIR: path.join(ROOT_DIR, 'legacy'),
 
   /** Maximum size of a JSON request body. Bigger bodies are rejected with HTTP 413. */
   JSON_BODY_LIMIT: '2mb',

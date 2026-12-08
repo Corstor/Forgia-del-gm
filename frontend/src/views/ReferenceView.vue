@@ -1,76 +1,42 @@
-<!DOCTYPE html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forgia del GM</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css"><script src="/stack.js"></script>
-</head>
-<body>
-<div class="top">
-  <div class="brand"><h1>Forgia del GM</h1><button class="ver" data-act="ver" id="ver" aria-label="Versione e novità"></button><small>Daggerheart · avversari, ambienti, NPC</small><span id="sync">Apertura archivio…</span></div>
-  <nav id="nav" aria-label="Sezioni">
-    <a href="#archivio" data-sec="archivio">Archivio</a><a href="#avversario" data-sec="crea">Crea</a><a href="#incontro" data-sec="gioca">Gioca</a><a href="#equipaggiamento" data-sec="compendio">Compendio</a>
-  </nav>
-  <nav id="subnav" aria-label="Sotto-sezioni"></nav>
-</div>
+<script setup>
+/**
+ * Reference: the rules of the SRD in short (distances, Difficulties, rolls, Fear, damage, conditions, rest, death,
+ * countdowns, economy), the campaign price list and the GM's notes. The price list and the notes are saved on the server.
+ */
+import { ref } from 'vue';
+import { AVERAGE_COSTS, addAverageCosts } from '../domain/reference.js';
+import { useCampaignStore } from '../stores/campaign.js';
 
-<main class="band">
-  <section class="view" id="v-archivio">
-    <div class="bar"><h2>Archivio</h2><button class="pri" data-act="newMenu">+ Nuovo</button><button data-act="selMode">Seleziona</button><button data-act="exportAll">Copia tutto in markdown</button><button data-act="jsonOut">Esporta JSON</button><label class="btn" style="display:inline-flex;align-items:center">Importa JSON<input type="file" id="jsonIn" accept=".json,application/json" hidden></label></div>
-    <input id="q" type="search" placeholder="Cerca per nome, parola chiave, luogo…" autocomplete="off">
-    <div class="fbar" id="fbar"></div>
-    <div class="filters" id="filters"></div>
-    <div class="adv-f" id="filters2"></div>
-    <div class="fbar" id="tagbar"></div>
-    <div id="bulk"></div>
-    <div id="list"></div>
-  </section>
+const campaign = useCampaignStore();
 
-  <section class="view" id="v-editor">
-    <div class="bar"><h2 id="edTitle">Avversario</h2><span class="st" id="dirty"></span>
-      <button data-act="new">Nuova</button><button data-act="copy">Copia markdown</button><button class="pri" data-act="save">Salva</button></div>
-    <div class="ed">
-      <form id="form" autocomplete="off" onsubmit="return false"></form>
-      <aside class="side"><div id="preview"></div><div id="balance"></div></aside>
-    </div>
-  </section>
+/** Scrolls to the card that a link of the index points to (the address bar must not change: it holds the route). */
+function scrollToCard(event) {
+  const link = event.target.closest('a');
+  if (!link) return;
+  event.preventDefault();
+  document.getElementById(link.getAttribute('href').slice(1)).scrollIntoView({
+    block: 'start', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  });
+}
 
-  <section class="view" id="v-incontro">
-    <div class="bar"><h2>Incontro</h2><button data-act="encReset">Svuota</button><button class="pri" data-act="encGo">Vai al Tracker →</button></div>
-    <div class="ed">
-      <div id="encForm"></div>
-      <aside class="side"><div class="bal" id="encSum"></div></aside>
-    </div>
-  </section>
-  <section class="view" id="v-tracker">
-    <div class="bar"><h2>Tracker</h2><button data-act="tImport">Importa dall'Incontro</button><button data-act="tClear">Svuota</button></div>
-    <div class="fearbox" id="fearbox"></div>
-    <div class="ed">
-      <div><div class="g" style="margin-bottom:14px"><label class="f"><span>Ambiente</span><select id="tEnv"></select></label><label class="f"><span>Aggiungi avversario</span><select id="tAdd"></select></label></div><div id="cmbs"></div></div>
-      <aside class="side" style="top:110px" id="tSide"></aside>
-    </div>
-  </section>
-  <section class="view" id="v-equipaggiamento">
-    <div class="bar"><h2>Equipaggiamento</h2><button class="pri" data-eqact="gnew">+ Nuovo gruppo</button></div>
-    <input id="eqQ" type="search" placeholder="Cerca un oggetto, un gruppo, una caratteristica…" autocomplete="off" style="margin-bottom:16px">
-    <div id="eqList"></div>
-  </section>
-  <section class="view" id="v-domini">
-    <div class="bar"><h2>Carte di dominio</h2><button class="pri" data-dmact="gnew">+ Nuovo gruppo</button></div>
-    <input id="dmQ" type="search" placeholder="Cerca per nome, dominio, effetto…" autocomplete="off" style="margin-bottom:16px">
-    <div id="dmList"></div>
-  </section>
-  <section class="view" id="v-personaggi">
-    <div class="bar"><h2>Personaggi</h2><button class="pri" data-pgg="gnew">+ Nuovo gruppo</button><button data-act="pgNew">+ Nuovo personaggio</button></div>
-    <input id="pgQ" type="search" placeholder="Cerca per nome, giocatore, classe, gruppo…" autocomplete="off" style="margin-bottom:16px">
-    <div id="pgList"></div>
-  </section>
-  <section class="view" id="v-riferimento">
+const addRow = () => { campaign.reference.listino.push({ v: '', p: '' }); campaign.saveReference(); };
+const removeRow = (i) => { campaign.reference.listino.splice(i, 1); campaign.saveReference(); };
+
+/** Text of the "copy" button, which says for a moment how many prices were added. */
+const copyLabel = ref('Copia i costi medi nel listino');
+function copyAverageCosts() {
+  const { listino, added } = addAverageCosts(campaign.reference.listino);
+  campaign.reference.listino = listino;
+  campaign.saveReference();
+  copyLabel.value = added ? `Aggiunte ${added} voci ✓` : 'Già tutte nel listino';
+  setTimeout(() => { copyLabel.value = 'Copia i costi medi nel listino'; }, 2000);
+}
+</script>
+
+<template>
+<section id="v-riferimento" class="view on">
     <div class="bar"><h2>Riferimento</h2><span class="st">Regole dall'SRD di Daggerheart, in breve</span></div>
-    <div class="scroll chips" id="refnav">
+    <div id="refnav" class="scroll chips" @click="scrollToCard">
       <a href="#r-dist">Distanze</a><a href="#r-diff">Difficoltà</a><a href="#r-tiri">Tiri</a><a href="#r-paura">Paura e mosse</a><a href="#r-danno">Danni</a><a href="#r-cond">Condizioni</a><a href="#r-riposo">Riposo</a><a href="#r-morte">Morte</a><a href="#r-count">Conti alla rovescia</a><a href="#r-eco">Economia</a><a href="#r-note">Note mie</a>
     </div>
     <div class="refgrid">
@@ -157,30 +123,20 @@
         <p>Quando una categoria è piena e se ne guadagna ancora, si segna uno slot in quella successiva e si azzera quella attuale.</p>
         <h4>Costi medi</h4>
         <table class="ptab"><thead><tr><th>Acquisto</th><th>Oro</th></tr></thead><tbody>
-        <tr><td>Cena di un gruppo di avventurieri, per una notte</td><td>1 manciata</td></tr>
-        <tr><td>Camera normale in una locanda, per notte</td><td>1 manciata</td></tr>
-        <tr><td>Camera di lusso in locanda, una notte</td><td>1 sacco</td></tr>
-        <tr><td>Passaggio in carrozza</td><td>2 manciate</td></tr>
-        <tr><td>Cavalcatura (cavallo, mulo ecc.)</td><td>3 sacchi</td></tr>
-        <tr><td>Attrezzatura da specialista</td><td>3 manciate</td></tr>
-        <tr><td>Abiti di qualità</td><td>3 manciate</td></tr>
-        <tr><td>Abiti lussuosi</td><td>1 sacco</td></tr>
-        <tr><td>Equipaggiamento di Tier (Rango) 1 · armi, armature</td><td>1–5 manciate</td></tr>
-        <tr><td>Equipaggiamento di Tier (Rango) 2 · armi, armature</td><td>1–2 sacchi</td></tr>
-        <tr><td>Equipaggiamento di Tier (Rango) 3 · armi, armature</td><td>5–10 sacchi</td></tr>
-        <tr><td>Equipaggiamento di Tier (Rango) 4 · armi, armature</td><td>1–2 forzieri</td></tr></tbody></table>
+        <tr v-for="cost in AVERAGE_COSTS" :key="cost.v"><td>{{ cost.v }}</td><td>{{ cost.p }}</td></tr></tbody></table>
         <p class="ref">Dal manuale: sono prezzi indicativi, da adeguare all'importanza dell'oro nella tua campagna.</p>
-        <button data-act="costi2listino" style="margin-top:6px">Copia i costi medi nel listino</button>
-        <h4>Listino della campagna</h4><div id="listino"></div></article>
+        <button data-act="costi2listino" style="margin-top:6px" @click="copyAverageCosts">{{ copyLabel }}</button>
+        <h4>Listino della campagna</h4><div id="listino">
+          <div v-for="(row, i) in campaign.reference.listino" :key="i" class="lrow2">
+            <input v-model="row.v" placeholder="Voce (pasto, locanda, cavallo…)" aria-label="Voce" @input="campaign.saveReference()">
+            <input v-model="row.p" placeholder="Prezzo" aria-label="Prezzo" @input="campaign.saveReference()">
+            <button class="x" aria-label="Rimuovi" @click="removeRow(i)">✕</button>
+          </div>
+          <button data-act="lAdd" @click="addRow">+ Voce</button>
+        </div></article>
 
       <article class="ref-c" id="r-note"><h3>Note mie</h3><p class="ref">Regole della casa, nomi da ricordare, promemoria. Sincronizzate su PC e tablet.</p>
-        <textarea id="refNote" style="min-height:200px" placeholder="Es. Al tavolo usiamo il danno massiccio. La capitale è a 3 giorni di cammino."></textarea><p class="st" id="refSt"></p></article>
+        <textarea id="refNote" v-model="campaign.reference.note" style="min-height:200px" placeholder="Es. Al tavolo usiamo il danno massiccio. La capitale è a 3 giorni di cammino." @input="campaign.saveReference()"></textarea><p id="refSt" class="st">{{ campaign.referenceStatus }}</p></article>
     </div>
   </section>
-</main>
-
-<div class="sheet" id="sheet"><div id="sheetIn"></div></div>
-
-<script src="/app.js"></script>
-</body>
-</html>
+</template>
