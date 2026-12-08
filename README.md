@@ -71,6 +71,4 @@ Il livello `domain/` non importa Vue né Pinia: le funzioni ricevono le dipenden
 
 ## Autori
 
-Il mio amico **Michele Centonze** ha avuto l'idea e creato il sito vero e proprio tramite Claude, il mio lavoro è stato quello di creare un backend e dei file json come db, oltre ad un refactor del sito per rendere il codice più leggibile ed in generale migliorarne la qualità. 
-
-Anche per questo lavoro mi sono appoggiato molto a Claude.
+[**Michele Centonze**](https://github.com/citrusban) ha avuto l'idea e creato il sito vero e proprio tramite Claude, mentre io ho creato un backend per la gestione dei salvataggi in file json e per fare un refactor del codice in modo da usare lo stack MEVN, sempre attraverso l'aiuto di Claude.
